@@ -1,0 +1,31 @@
+#!/bin/sh
+# Box B. Invoked over SSH; no listener or remote shell input interpolation here.
+set -eu
+umask 077
+[ "$#" -eq 3 ] || exit 2
+device=$1; size=$2; hash=$3
+case "$device" in hw:*) ;; *) exit 2;; esac
+case "$device" in *[!a-zA-Z0-9_:,=.-]*) exit 2;; esac
+case "$size" in ''|*[!0-9]*) exit 2;; esac
+[ "${#size}" -le 9 ] && [ "$size" -gt 44 ] && [ "$size" -le 134217728 ] || exit 2
+case "$hash" in *[!a-f0-9]*) exit 2;; esac
+[ "${#hash}" -eq 64 ] || exit 2
+# Refuse to fall back to disk. /dev/shm is tmpfs on the supported profiles.
+grep -q ' /dev/shm tmpfs ' /proc/mounts || { echo "tmpfs missing" >&2; exit 1; }
+# Private per-user lock; all callers must use the same dedicated account.
+lock=/dev/shm/microaudio-lock-$(id -u)
+mkdir "$lock" || { echo "busy (or stale lock after SIGKILL)" >&2; exit 1; }
+trap 'rm -rf "$lock"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+wav=$lock/track.wav
+# Read at most the declared length + 1; reject truncation or trailing bytes.
+head -c "$((size+1))" > "$wav"
+actual=$(wc -c < "$wav")
+[ "$actual" -eq "$size" ] || { echo "length mismatch" >&2; exit 1; }
+actual_hash=$(sha256sum < "$wav"); actual_hash=${actual_hash%% *}
+[ "$hash" = "$actual_hash" ] || { echo "hash mismatch" >&2; exit 1; }
+echo "verified WAV SHA256=$hash bytes=$size" >&2
+# No software mixer, no plughw. ALSA may negotiate rate; verify hw_params.
+aplay -D "$device" -t wav --disable-resample --disable-channels --disable-format --buffer-time=500000 --period-time=125000 "$wav"

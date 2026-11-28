@@ -1,0 +1,7 @@
+/work/
+/out/
+*.img
+*.img.xz
+*.wav
+*.flac
+*.log
