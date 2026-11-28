@@ -97,11 +97,13 @@ func scan(root string)([]Track,error){
   }
   list=append(list,t);return nil
  })
- // Folder first, then disc and track tags, then filename.
+ // Match the library UI grouping; disc/track tags take precedence over physical subfolders.
  sort.Slice(list,func(i,j int)bool{
   x,y:=list[i],list[j]
-  if a,b:=filepath.Dir(x.path),filepath.Dir(y.path);a!=b{return a<b}
-  if a,b:=leadingNumber(x.DiscNumber),leadingNumber(y.DiscNumber);a!=b{return a<b}
+  artist:=func(t Track)string{if t.AlbumArtist!=""{return t.AlbumArtist};return t.Artist}
+  if a,b:=artist(x),artist(y);a!=b{return a<b}
+  if x.Album!=y.Album{return x.Album<y.Album}
+  if a,b:=discOrder(x),discOrder(y);a!=b{return a<b}
   if a,b:=leadingNumber(x.TrackNumber),leadingNumber(y.TrackNumber);a!=b{return a<b}
   return x.path<y.path
  })
@@ -113,6 +115,7 @@ func leadingNumber(s string)int{
  n,e:=strconv.Atoi(strings.TrimSpace(s));if e!=nil||n<0{return 0}
  return n
 }
+func discOrder(t Track)int{if n:=leadingNumber(t.DiscNumber);n>0{return n};return 1}
 func (a *App) find(id string)(Track,bool){for _,t:=range a.tracks{if t.ID==id{return t,true}};return Track{},false}
 func reply(w http.ResponseWriter,v any){w.Header().Set("Content-Type","application/json");json.NewEncoder(w).Encode(v)}
 func fail(w http.ResponseWriter,n int,s string){w.Header().Set("Content-Type","application/json");w.WriteHeader(n);reply(w,map[string]string{"error":s})}
