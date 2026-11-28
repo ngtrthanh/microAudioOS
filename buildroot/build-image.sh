@@ -74,9 +74,13 @@ make -C "$br" O="$out" olddefconfig
 for key in "${required[@]}"; do grep -qx "$key=y" "$cfg" || { echo "missing $key"; exit 1; }; done
 # Build the target ALSA library and toolchain before compiling the native player.
 make -C "$br" O="$out" -j"${JOBS:-$(nproc)}" alsa-lib
-cross=("$out"/host/bin/aarch64*-gcc)
+# Prefer the canonical Buildroot compiler, not its architecture aliases.
+shopt -s nullglob
+cross=("$out"/host/bin/aarch64*-buildroot-linux*-gcc)
+if [[ ${#cross[@]} -eq 0 ]]; then cross=("$out"/host/bin/aarch64*-gcc); fi
 [[ ${#cross[@]} -eq 1 && -x ${cross[0]} ]] || { echo "ambiguous or absent ARM64 toolchain"; exit 1; }
 "${cross[0]}" -std=c11 -O2 -Wall -Wextra -Werror "$root/engine/pcm.c" -lasound -o "$overlay/usr/local/bin/maos-pcm"
+readelf -h "$overlay/usr/local/bin/maos-pcm" | grep -q AArch64
 touch "$overlay/etc/maos-strict-pcm"
 make -C "$br" O="$out" -j"${JOBS:-$(nproc)}"
 test -x "$out/target/usr/local/bin/maos-pcm"
