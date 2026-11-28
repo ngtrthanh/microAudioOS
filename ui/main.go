@@ -34,6 +34,16 @@ type Track struct {
  Album string
  Artist string
  Format string
+ AlbumArtist string
+ Genre string
+ Date string
+ TrackNumber string
+ DiscNumber string
+ Composer string
+ SampleRate int
+ Channels int
+ Bits int
+ Duration float64
  Bytes int64
  Cover bool
  path string
@@ -76,6 +86,7 @@ func scan(root string)([]Track,error){
   if len(parts)>2{artist=parts[len(parts)-3]}
   hash:=sha256.Sum256([]byte(rel)); inf,e:=d.Info();if e!=nil{return e}
   t:=Track{ID:hex.EncodeToString(hash[:16]),Title:strings.TrimSuffix(d.Name(),filepath.Ext(p)),Album:album,Artist:artist,Format:strings.ToUpper(ext[1:]),Bytes:inf.Size(),path:p}
+  if ext==".flac"{enrichFLAC(&t)}
   for _,n:=range []string{"cover.jpg","folder.jpg","front.jpg","cover.png","folder.png"}{
    c:=filepath.Join(filepath.Dir(p),n);if info,e:=os.Lstat(c);e==nil&&info.Mode().IsRegular()&&info.Size()<10<<20{t.Cover=true;t.cover=c;break}
   }
