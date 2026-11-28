@@ -44,7 +44,20 @@ if [[ $role == A ]]; then
  setcfg BR2_PACKAGE_OPENSSH_SERVER n
  install -m 755 "$root/scripts/play.sh" "$overlay/usr/local/bin/microaudio-play"
  sed -i 's/work=$(mktemp -d)/work=$(mktemp -d \/dev\/shm\/maos.XXXXXX)/' "$overlay/usr/local/bin/microaudio-play"
- # Box A console only for this prototype. No network login service.
+ command -v go >/dev/null || { echo "Go compiler required for Box A UI"; exit 1; }
+ (cd "$root/ui" && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o "$overlay/usr/local/bin/maos-ui" .)
+ mkdir -p "$overlay/mnt/music"
+ cat > "$overlay/etc/init.d/S90maos-ui" <<'INITUI'
+#!/bin/sh
+case "$1" in
+ start) start-stop-daemon -S -b -m -p /var/run/maos-ui.pid -x /usr/local/bin/maos-ui -- -listen 0.0.0.0:8080 ;;
+ stop) start-stop-daemon -K -p /var/run/maos-ui.pid -x /usr/local/bin/maos-ui ;;
+ restart) "$0" stop; "$0" start ;;
+ *) exit 1 ;;
+esac
+INITUI
+ chmod 755 "$overlay/etc/init.d/S90maos-ui"
+ # HTTP UI is limited to trusted LAN; no SSH server on A.
 else
  for key in BR2_PACKAGE_ALSA_LIB BR2_PACKAGE_ALSA_UTILS BR2_PACKAGE_ALSA_UTILS_APLAY BR2_PACKAGE_DROPBEAR BR2_PACKAGE_USBUTILS; do setcfg "$key" y; required+=("$key"); done
  install -m 755 "$root/scripts/receive.sh" "$overlay/usr/local/bin/microaudio-receive"
@@ -62,6 +75,7 @@ if [[ $role == A ]]; then
  test -x "$out/target/bin/bash" || test -x "$out/target/usr/bin/bash"
  test -x "$out/target/usr/bin/flac"
  test -x "$out/target/usr/bin/ssh"
+ test -x "$out/target/usr/local/bin/maos-ui"
 else
  test -x "$out/target/usr/bin/aplay"
  test -x "$out/target/usr/sbin/dropbear"
