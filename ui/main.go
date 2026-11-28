@@ -70,6 +70,7 @@ type App struct {
  busy, probing bool
 }
 var targetRE=regexp.MustCompile("^[a-zA-Z0-9_][a-zA-Z0-9_.-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*$")
+func validTarget(s string)bool{return s=="local"||targetRE.MatchString(s)}
 var deviceRE=regexp.MustCompile("^hw:[a-zA-Z0-9_=,.-]+$")
 
 func scan(root string)([]Track,error){
@@ -133,17 +134,17 @@ func (a *App) api(w http.ResponseWriter,r *http.Request){
   case "/api/config":
    if a.busy||a.probing{fail(w,409,"Finish playback first");return}
    var c Config;if !decode(w,r,&c){return}
-   if !targetRE.MatchString(c.Target)||!deviceRE.MatchString(c.Device){fail(w,400,"Use user@host and hw:CARD=ID,DEV=0");return}
+   if !validTarget(c.Target)||!deviceRE.MatchString(c.Device){fail(w,400,"Use local or user@host and hw:CARD=ID,DEV=0");return}
    b,_:=json.Marshal(c);if e:=os.WriteFile(filepath.Join(a.dir,"config.json.tmp"),b,0600);e!=nil{fail(w,500,e.Error());return}
    if e:=os.Rename(filepath.Join(a.dir,"config.json.tmp"),filepath.Join(a.dir,"config.json"));e!=nil{fail(w,500,e.Error());return}
    a.cfg=c;a.state.Probe="";a.state.ProbeAt="";reply(w,c)
   case "/api/probe":
    if a.busy||a.probing{fail(w,409,"Finish playback first");return}
-   if !targetRE.MatchString(a.cfg.Target){fail(w,400,"Configure endpoint first");return}
+   if !validTarget(a.cfg.Target){fail(w,400,"Configure endpoint first");return}
    a.probing=true;c:=a.cfg;go a.probe(c);reply(w,map[string]bool{"started":true})
   case "/api/enqueue":
    if a.probing{fail(w,409,"Probe in progress");return}
-   if !targetRE.MatchString(a.cfg.Target)||!deviceRE.MatchString(a.cfg.Device){fail(w,400,"Configure endpoint first");return}
+   if !validTarget(a.cfg.Target)||!deviceRE.MatchString(a.cfg.Device){fail(w,400,"Configure endpoint first");return}
    var req struct{IDs []string};if !decode(w,r,&req){return}
    if len(req.IDs)==0||len(req.IDs)+len(a.state.Queue)>500{fail(w,400,"Queue limit 500");return}
    items:=[]Track{};for _,id:=range req.IDs{t,ok:=a.find(id);if !ok{fail(w,404,"Unknown track");return};items=append(items,t)}
@@ -162,7 +163,8 @@ func (a *App) api(w http.ResponseWriter,r *http.Request){
 }
 func (a *App) probe(c Config){
  ctx,cancel:=context.WithTimeout(context.Background(),12*time.Second);defer cancel()
- out,e:=exec.CommandContext(ctx,"ssh","-T","-o","BatchMode=yes","-o","StrictHostKeyChecking=yes","-o","ConnectTimeout=5",c.Target,"aplay -l; cat /proc/asound/cards").CombinedOutput()
+ var out []byte;var e error
+ if c.Target=="local"{out,e=exec.CommandContext(ctx,"aplay","-l").CombinedOutput()}else{out,e=exec.CommandContext(ctx,"ssh","-T","-o","BatchMode=yes","-o","StrictHostKeyChecking=yes","-o","ConnectTimeout=5",c.Target,"aplay -l; cat /proc/asound/cards").CombinedOutput()}
  a.mu.Lock();defer a.mu.Unlock();a.probing=false
  if e!=nil{a.state.Probe="Probe failed: "+e.Error()+"\n"+string(out)}else{a.state.Probe=string(out)}
  a.state.ProbeAt=time.Now().Format(time.RFC3339)
@@ -205,7 +207,7 @@ func main(){
  token:=strings.TrimSpace(string(b));if len(token)<32{log.Fatal("invalid token")}
  abs,e:=filepath.Abs(*root);if e!=nil{log.Fatal(e)}
  a:=&App{root:abs,dir:*dir,player:*player,token:token,state:Status{Phase:"IDLE",Queue:[]Track{}},tracks:[]Track{}}
- if b,e:=os.ReadFile(filepath.Join(*dir,"config.json"));e==nil{if json.Unmarshal(b,&a.cfg)!=nil||!targetRE.MatchString(a.cfg.Target)||!deviceRE.MatchString(a.cfg.Device){a.cfg=Config{}}}
+ if b,e:=os.ReadFile(filepath.Join(*dir,"config.json"));e==nil{if json.Unmarshal(b,&a.cfg)!=nil||!validTarget(a.cfg.Target)||!deviceRE.MatchString(a.cfg.Device){a.cfg=Config{}}}
  if t,e:=scan(abs);e==nil{a.tracks=t}else{a.state.Message=e.Error()}
  mux:=http.NewServeMux();mux.HandleFunc("/api/",a.api);mux.HandleFunc("/",func(w http.ResponseWriter,r *http.Request){if r.URL.Path!="/"||r.Method!="GET"{http.NotFound(w,r);return};w.Header().Set("Content-Type","text/html; charset=utf-8");w.Write(page)})
  fmt.Printf("mAOS UI %s; username maos; password file %s\n",*addr,tokenPath)
