@@ -14,12 +14,23 @@ else
 fi
  trap 'rm -rf -- "$work"' EXIT
 case "$source" in
-  *.[Ff][Ll][Aa][Cc]) (ulimit -f 131072; flac -d -s -o "$work/track.wav" -- "$source"); wav=$work/track.wav ;;
+  *.[Ff][Ll][Aa][Cc])
+    # Adaptive decode limit from free space and available RAM, less 128 MiB.
+    # Local playback holds two copies (decode and staging), so each gets half.
+    ram=$(awk '/^MemAvailable:/{print $2}' "${MAOS_MEMINFO:-/proc/meminfo}")
+    free=$(df -Pk "$work" | awk 'NR==2{print $4}')
+    (( free < ram )) && ram=$free
+    limit=$(( ram - 131072 ))
+    [[ $target == local ]] && limit=$(( limit / 2 ))
+    (( limit > 2097151 )) && limit=2097151
+    (( limit > 0 )) || { echo "not enough free RAM to decode" >&2; exit 1; }
+    (ulimit -f "$limit"; flac -d -s -o "$work/track.wav" -- "$source") || { echo "decode failed or track exceeds RAM limit of $((limit/1024)) MiB" >&2; exit 1; }
+    wav=$work/track.wav ;;
   *.[Ww][Aa][Vv]) wav=$source ;;
   *) echo "only WAV and FLAC in v0.1" >&2; exit 2 ;;
 esac
 size=$(wc -c < "$wav" | tr -d '[:space:]')
-(( size > 44 && size <= 134217728 )) || { echo "WAV must be <=128 MiB and nonempty" >&2; exit 2; }
+(( size > 44 && size <= 2147483647 )) || { echo "WAV must be under 2 GiB and nonempty" >&2; exit 2; }
 hash=$(sha256sum < "$wav"); hash=${hash%% *}
 if [[ $target == local ]]; then
   /usr/local/bin/microaudio-receive "$device" "$size" "$hash" < "$wav"

@@ -12,7 +12,8 @@
 #ifndef MAOS_INSPECT_ONLY
 #include <alsa/asoundlib.h>
 #endif
-#define LIMIT (128u*1024u*1024u)
+/* Format ceiling only; the receiver applies the RAM-based limit. */
+#define LIMIT 0x7fffffffu
 typedef struct { unsigned rate, channels, bits, valid, align; const uint8_t *data; size_t bytes; } Wave;
 static uint16_t u16(const uint8_t *p){return (uint16_t)p[0]|(uint16_t)p[1]<<8;}
 static uint32_t u32(const uint8_t *p){return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}

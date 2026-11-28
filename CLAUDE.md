@@ -35,7 +35,7 @@ Review ui/import.go, ui/import_test.go and the Import music view. Test Windows E
 - Verify 32-bit FLAC encoder/decoder availability in the pinned build and host test environment; source parser supports only specified integer cases.
 - Receiver checksum phase must not be confused with hardware playback. Review current capture parsing across arbitrary stderr chunks and stale logs on errors.
 - Temporary files and lock cleanup are not robust against every signal/crash. Remote FLAC decoding currently uses mktemp default location on A; only the playback node staging is explicitly tmpfs. Direct mode uses two copies.
-- User-facing 128 MiB cap conflicts with long high-rate tracks; define a bounded buffering design without weakening integrity.
+- Track limit now adapts to free RAM (2 GiB ceiling). Verify on 1/2/4/8 GB boards, including OOM margin and long-transfer timeout.
 - UI source and tests exist but real browser rendering/controls and OS boot not verified. No guaranteed nightly build completion.
 - Review licensing, SBOM, source provenance and Buildroot legal-info before distributing images. No repository license selected in this handoff.
 

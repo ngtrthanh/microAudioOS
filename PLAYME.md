@@ -30,7 +30,7 @@ The import endpoint refuses the OS filesystem, read-only mounts and insufficient
 3. Choose folder in the native picker. Select one entire album or artist tree. Optional artist prefix adds an artist directory when the selected root is an album.
 4. Select Upload. The browser sends individual files sequentially without a ZIP, transcoding or archive extraction. It displays file and batch progress. FLAC/WAV (up to 2 GiB each), JPG/JPEG/PNG/CUE/LOG/TXT (up to 10 MiB each) are accepted; other types and empty files skipped by the picker.
 5. Existing filenames are skipped without comparing contents; no overwrite. If cancelled or interrupted, completed files remain; select the same folder to retry. An incomplete file is not published under its final name. Process crashes may leave hidden temporary files, requiring manual cleanup with no upload active.
-6. The browser requests library rescan after completion or partial success. If playback or another operation blocks the scan, rescan manually when idle. Upload requests are rejected during active playback; there is no batch-level lock between files, nor byte-range resume. Upload cap is separate from the playback engine's 128 MiB decoded track limit.
+6. The browser requests library rescan after completion or partial success. If playback or another operation blocks the scan, rescan manually when idle. Upload requests are rejected during active playback; there is no batch-level lock between files, nor byte-range resume. Upload cap is separate from the playback engine's RAM-based decoded track limit.
 
 No cloud or NAS dependency. LAN transfer speed depends on Windows disk, network, Box A disk and fsync overhead; not benchmarked. This feature is currently source-only, and browser/end-to-end testing is pending.
 
@@ -68,7 +68,7 @@ Run one route at a time, substitute actual values and quote paths containing spa
 maos-pcm --inspect /path/to/test.wav
 ```
 
-Playback supports stereo integer PCM WAV, FLAC decoded on A, 16/24/32-bit container (including supported 24-valid-in-32), rates 8–384 kHz at parser level. Actual DAC support may be smaller. A native engine may widen 16/24-bit to 32-bit by integer left-alignment when needed; no resampling or software gain intended. Current decoded WAV cap 128 MiB including headers; a 24-bit/192 kHz stereo track reaches this cap in roughly 116 seconds. Local FLAC path can hold two PCM copies temporarily. Use short test files first. DSD/DoP, float, multichannel, RF64 and unsupported formats are outside the current scope.
+Playback supports stereo integer PCM WAV, FLAC decoded on A, 16/24/32-bit container (including supported 24-valid-in-32), rates 8–384 kHz at parser level. Actual DAC support may be smaller. A native engine may widen 16/24-bit to 32-bit by integer left-alignment when needed; no resampling or software gain intended. Decoded track size is limited by free RAM (free tmpfs or available memory, less 128 MiB; local FLAC playback needs two copies), with a 2 GiB format ceiling. Use short test files first. DSD/DoP, float, multichannel, RF64 and unsupported formats are outside the current scope.
 
 ## 5. Read the evidence
 
