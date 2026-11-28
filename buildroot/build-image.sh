@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Build an experimental flash image. Linux non-root build user.
+set -euo pipefail
+[[ $# == 3 ]] || { echo "usage: $0 pi4|pi5|cm4 BUILDROOT_SOURCE OUTPUT"; exit 2; }
+board=$1; br=$(realpath "$2"); out=$(realpath -m "$3")
+root=$(cd "$(dirname "$0")/.." && pwd)
+case "$board" in
+ pi4) def=raspberrypi4_64_defconfig; role=A;;
+ pi5) def=raspberrypi5_defconfig; role=A;;
+ cm4) def=raspberrypicm4io_64_defconfig; role=B;;
+ *) exit 2;;
+esac
+test -f "$br/configs/$def"
+mkdir -p "$out"
+make -C "$br" O="$out" "$def"
+overlay=$out/maos-overlay
+mkdir -p "$overlay/etc/init.d" "$overlay/usr/local/bin" "$overlay/etc/default" "$overlay/root/.ssh"
+chmod 700 "$overlay/root/.ssh"
+cfg=$out/.config
+# Replace existing options instead of appending duplicate assignments.
+setcfg() {
+ local key=$1 value=$2
+ sed -i -e "/^$key=/d" -e "/^# $key is not set$/d" "$cfg"
+ printf '%s=%s\n' "$key" "$value" >> "$cfg"
+}
+setcfg BR2_TARGET_GENERIC_HOSTNAME "\"maos-$role-$board\""
+setcfg BR2_SYSTEM_DHCP '"eth0"'
+setcfg BR2_ROOTFS_OVERLAY "\"$overlay\""
+setcfg BR2_TARGET_ROOTFS_EXT2_SIZE '"256M"'
+# Set mount points at runtime; do not let playback fall back to disk.
+cat > "$overlay/etc/init.d/S05maos" <<'INIT'
+#!/bin/sh
+case "$1" in
+start)
+ mkdir -p /dev/shm
+ grep -q ' /dev/shm tmpfs ' /proc/mounts || mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /dev/shm
+ ;;
+esac
+INIT
+chmod 755 "$overlay/etc/init.d/S05maos"
+required=()
+if [[ $role == A ]]; then
+ for key in BR2_PACKAGE_BASH BR2_PACKAGE_FLAC BR2_PACKAGE_OPENSSH BR2_PACKAGE_OPENSSH_CLIENT; do setcfg "$key" y; required+=("$key"); done
+ install -m 755 "$root/scripts/play.sh" "$overlay/usr/local/bin/microaudio-play"
+ # Box A console only for this prototype. No network login service.
+else
+ for key in BR2_PACKAGE_ALSA_LIB BR2_PACKAGE_ALSA_UTILS BR2_PACKAGE_ALSA_UTILS_APLAY BR2_PACKAGE_DROPBEAR BR2_PACKAGE_USBUTILS; do setcfg "$key" y; required+=("$key"); done
+ install -m 755 "$root/scripts/receive.sh" "$overlay/usr/local/bin/microaudio-receive"
+ install -m 755 "$root/scripts/snapshot.sh" "$overlay/usr/local/bin/microaudio-snapshot"
+ printf '%s\n' 'DROPBEAR_ARGS="-s -j -k"' > "$overlay/etc/default/dropbear"
+ # The generic image contains no public or private user keys.
+ # Provision locally at console, then enable key-based remote access.
+ old=$(sed -n 's/^BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="\(.*\)"/\1/p' "$cfg")
+ setcfg BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES "\"$old $root/buildroot/audio.fragment\""
+fi
+make -C "$br" O="$out" olddefconfig
+for key in "${required[@]}"; do grep -qx "$key=y" "$cfg" || { echo "missing $key"; exit 1; }; done
+make -C "$br" O="$out" -j"${JOBS:-$(nproc)}"
+if [[ $role == A ]]; then
+ test -x "$out/target/bin/bash" || test -x "$out/target/usr/bin/bash"
+ test -x "$out/target/usr/bin/flac"
+ test -x "$out/target/usr/bin/ssh"
+else
+ test -x "$out/target/usr/bin/aplay"
+ test -x "$out/target/usr/sbin/dropbear"
+fi
+test -s "$out/images/sdcard.img"
+dist=$out/dist; mkdir -p "$dist"
+name=mAOS-$role-$board-arm64
+xz -T2 -3 -c "$out/images/sdcard.img" > "$dist/$name.img.xz"
+(cd "$dist"; sha256sum "$name.img.xz" > "$name.img.xz.sha256")
+cp "$cfg" "$dist/$name.config"
+printf 'commit=%s\nboard=%s\nrole=%s\n' "$(git -C "$root" rev-parse HEAD)" "$board" "$role" > "$dist/$name.buildinfo"
+echo "Built $dist/$name.img.xz (not boot-tested)"
