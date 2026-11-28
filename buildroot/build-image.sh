@@ -39,11 +39,15 @@ esac
 INIT
 chmod 755 "$overlay/etc/init.d/S05maos"
 required=()
+# Both boards support direct ALSA USB playback.
+for key in BR2_PACKAGE_ALSA_LIB BR2_PACKAGE_ALSA_UTILS BR2_PACKAGE_ALSA_UTILS_APLAY BR2_PACKAGE_USBUTILS; do setcfg "$key" y; required+=("$key"); done
+install -m 755 "$root/scripts/receive.sh" "$overlay/usr/local/bin/microaudio-receive"
+old=$(sed -n 's/^BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="\(.*\)"/\1/p' "$cfg")
+setcfg BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES "\"$old $root/buildroot/audio.fragment\""
 if [[ $role == A ]]; then
  for key in BR2_PACKAGE_BASH BR2_PACKAGE_FLAC BR2_PACKAGE_OPENSSH BR2_PACKAGE_OPENSSH_CLIENT; do setcfg "$key" y; required+=("$key"); done
  setcfg BR2_PACKAGE_OPENSSH_SERVER n
  install -m 755 "$root/scripts/play.sh" "$overlay/usr/local/bin/microaudio-play"
- sed -i 's/work=$(mktemp -d)/work=$(mktemp -d \/dev\/shm\/maos.XXXXXX)/' "$overlay/usr/local/bin/microaudio-play"
  command -v go >/dev/null || { echo "Go compiler required for Box A UI"; exit 1; }
  (cd "$root/ui" && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o "$overlay/usr/local/bin/maos-ui" .)
  mkdir -p "$overlay/mnt/music"
@@ -65,8 +69,7 @@ else
  printf '%s\n' 'DROPBEAR_ARGS="-s -j -k"' > "$overlay/etc/default/dropbear"
  # The generic image contains no public or private user keys.
  # Provision locally at console, then enable key-based remote access.
- old=$(sed -n 's/^BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="\(.*\)"/\1/p' "$cfg")
- setcfg BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES "\"$old $root/buildroot/audio.fragment\""
+
 fi
 make -C "$br" O="$out" olddefconfig
 for key in "${required[@]}"; do grep -qx "$key=y" "$cfg" || { echo "missing $key"; exit 1; }; done
@@ -76,6 +79,7 @@ if [[ $role == A ]]; then
  test -x "$out/target/usr/bin/flac"
  test -x "$out/target/usr/bin/ssh"
  test -x "$out/target/usr/local/bin/maos-ui"
+ test -x "$out/target/usr/bin/aplay"
 else
  test -x "$out/target/usr/bin/aplay"
  test -x "$out/target/usr/sbin/dropbear"
