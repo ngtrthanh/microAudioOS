@@ -4,8 +4,8 @@ Review the complete repository as an independent principal embedded Linux/audio 
 
 ## Owner constraints
 
-- Box A: Pi4 or Pi5; Go is acceptable. Must sound/operate well directly to DAC without B.
-- Optional B: CM4; minimal runtime, no UI or database or LLM, wired Ethernet.
+- Box A: CM4 on dual-LAN carrier; Go is acceptable. Direct USB remains optional.
+- Optional B: Pi4/Pi5; minimal runtime, no UI/database/LLM. Private Ethernet 10.77.0.1/24 → 10.77.0.2/24.
 - Reference DAC: Gold Note DS-10 EVO; actual ALSA ID and capabilities not yet verified.
 - Preserve integer samples, avoid intentional resampling/DSP, explicit errors, quiet playback, measurable outcomes.
 - v1.0 is a release gate, not a version already achieved. Morning 09:00 ICT is a target, not a promise of unattended work.
@@ -34,7 +34,7 @@ Review ui/import.go, ui/import_test.go and the Import music view. Test Windows E
 - Native parser/ALSA integration is recent; previous commentary described parser test passes, but no durable logs are available in the repository handoff. Independently reproduce before recording PASS.
 - Verify 32-bit FLAC encoder/decoder availability in the pinned build and host test environment; source parser supports only specified integer cases.
 - Receiver checksum phase must not be confused with hardware playback. Review current capture parsing across arbitrary stderr chunks and stale logs on errors.
-- Temporary files and lock cleanup are not robust against every signal/crash. Remote FLAC decoding currently uses mktemp default location on A; only the playback node staging is explicitly tmpfs. Direct mode uses two copies.
+- Temporary files and lock cleanup are not robust against every signal/crash. Remote and direct FLAC decoding use tmpfs on A in qualification branch; direct mode uses two copies. Validate sender serialization and crash cleanup.
 - Track limit now adapts to free RAM (2 GiB ceiling). Verify on 1/2/4/8 GB boards, including OOM margin and long-transfer timeout.
 - UI source and tests exist but real browser rendering/controls and OS boot not verified. No guaranteed nightly build completion.
 - Review licensing, SBOM, source provenance and Buildroot legal-info before distributing images. No repository license selected in this handoff.
@@ -44,7 +44,7 @@ Review ui/import.go, ui/import_test.go and the Import music view. Test Windows E
 1. Critical findings ranked P0/P1/P2, with exact file/line, reproduction, impact and proposed correction.
 2. Implement fixes in small commits, tests for every material defect, preserve behavior and document decisions.
 3. Evidence matrix: command, commit SHA, environment, exit code, artifact/log path, PASS/FAIL/NOT RUN. Separate host tests, image builds, boot tests, DAC tests and analog tests.
-4. Build artifacts for one or both A variants and B; do not call them stable without hardware evidence.
+4. Build artifacts for CM4 A and Pi4/Pi5 B variants; do not call them stable without hardware evidence.
 5. Updated four root guides and release notes; open remaining issues explicitly.
 
 Use the upstream references already linked in docs. Original UI design, no copying proprietary assets. If adopting open-source dependencies, review their licenses and actual maintenance/security tradeoffs.

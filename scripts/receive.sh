@@ -24,6 +24,8 @@ wav=$lock/track.wav
 meminfo=${MAOS_MEMINFO:-/proc/meminfo}
 ram=$(awk '/^MemAvailable:/{print $2}' "$meminfo")
 shm=$(df -Pk "$lock" | awk 'NR==2{print $4}')
+case "$ram" in ''|*[!0-9]*) echo "invalid MemAvailable" >&2; exit 1;; esac
+case "$shm" in ''|*[!0-9]*) echo "invalid tmpfs capacity" >&2; exit 1;; esac
 [ "$shm" -lt "$ram" ] && ram=$shm
 limit=$(( (ram - 131072) * 1024 ))
 [ "$size" -le "$limit" ] || { echo "track needs $((size/1048576)) MiB; RAM allows $((limit > 0 ? limit/1048576 : 0)) MiB" >&2; exit 1; }

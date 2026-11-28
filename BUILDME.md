@@ -80,17 +80,17 @@ Each dist directory also contains .img.xz.sha256, .config and .buildinfo files. 
 (cd out/pi4/dist && sha256sum -c mAOS-B-pi4-arm64.img.xz.sha256)
 (cd out/cm4/dist && sha256sum -c mAOS-A-cm4-arm64.img.xz.sha256)
 file out/pi4/target/usr/local/bin/maos-pcm
-file out/pi4/target/usr/local/bin/maos-ui
+file out/cm4/target/usr/local/bin/maos-ui
 file out/cm4/target/usr/local/bin/maos-pcm
 ```
 
 ## 6. Build blockers and review checks
 
 - Verify Buildroot release/profile/package symbols (ALSA utils, OpenSSH client), toolchain glob, sysroot and target install paths against actual pinned source.
-- Verify BusyBox timeout, head, sha256sum, mktemp, mount and start-stop-daemon applets and runtime options.
+- Verify the target runtime command inventory checked in build-image.sh; actual option behavior still requires target execution.
 - Check kernel final .config and CM4 device tree/USB host boot configuration. Inspect rootfs size, first boot credential policy and Dropbear args.
 - Validate generated image partition layout, boot files, firmware, and dependencies with target readelf. Run legal-info before redistributing images; audit license obligations.
-- Current build scripts use 256 MiB rootfs, DHCP eth0 and prototype root services. There is no proven OTA/rollback, read-only rootfs, SBOM or reproducible binary build yet.
+- Current build scripts use 256 MiB rootfs, DHCP on A's onboard Ethernet, static private link and prototype root services. There is no proven OTA/rollback, read-only rootfs, SBOM or reproducible binary build yet.
 - A failed test or missing artifact blocks experimental image release. Never mark v1.0 stable before real device acceptance.
 
 ## 7. Fast UI development without an image

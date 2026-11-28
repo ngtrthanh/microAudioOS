@@ -22,3 +22,10 @@ Snapshot: 2026-11-29 ICT. Sources: PR #1 https://github.com/ngtrthanh/microAudio
 7. Do not push competing changes to active reviewer branches or merge without examining the latest diff and gate evidence.
 ## Evidence status
 PR1 author reports host Go/race, smoke, PCM tests, three Buildroot config stages, BusyBox receiver and Chromium import tests; PR2 author reports smoke, PCM/fuzz and long-track mocked playback. These are reviewer-reported results, not independently rerun here. Full OS images, real Pi/CM4 boot, actual DAC, OOM margins and analog measurements remain unverified at this snapshot.
+
+## Qualification follow-up (review/qualification-96)
+- EL-004 follow-up: both routes decode in /dev/shm; serialize sender; reject missing/malformed RAM readings. Regression tests cover mocked remote transport and invalid RAM values. Peak RAM on real boards remains unmeasured.
+- EL-005: UI must reflect hardware role changes and allow discovery before a device ID is known. Default target root@10.77.0.2; blank device allowed for probe, not playback. Mobile navigation wraps and signal card starts collapsed.
+- EL-006: log markers can split across arbitrary pipe chunks; parse complete lines, not the last entire buffer. Added regression test.
+- EL-007: tagged disc order precedes folder name order within metadata album groups. Added CD 1/2/10 regression.
+- No new hardware or CI result is claimed by this commit. Read the PR run before merging. Stop/pause/seek/gapless, provisioning and production security remain open.

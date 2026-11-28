@@ -99,8 +99,20 @@ touch "$overlay/etc/maos-strict-pcm"
 make -C "$br" O="$out" -j"${JOBS:-$(nproc)}"
 test -x "$out/target/usr/local/bin/maos-pcm"
 test -f "$out/target/etc/maos-strict-pcm"
-# receive.sh cannot stage audio without this applet.
-test -x "$out/target/usr/bin/timeout" || test -x "$out/target/bin/timeout" || { echo "missing timeout applet"; exit 1; }
+# Verify deployed command inventory, not host PATH. Actual options still require target execution.
+require_target_command(){
+ local name=$1 dir
+ for dir in bin sbin usr/bin usr/sbin usr/local/bin; do
+  if [[ -x "$out/target/$dir/$name" ]]; then return 0; fi
+ done
+ echo "missing target runtime command: $name" >&2; exit 1
+}
+for cmd in sh awk basename cat df grep head id mkdir mount rm sha256sum sleep timeout wc ip readlink aplay; do require_target_command "$cmd"; done
+if [[ $role == A ]]; then
+ for cmd in bash mktemp rmdir tr flac ssh ssh-keygen start-stop-daemon udhcpc; do require_target_command "$cmd"; done
+else
+ for cmd in dropbear dropbearkey; do require_target_command "$cmd"; done
+fi
 if [[ $role == A ]]; then
  test -x "$out/target/bin/bash" || test -x "$out/target/usr/bin/bash"
  test -x "$out/target/usr/bin/flac"

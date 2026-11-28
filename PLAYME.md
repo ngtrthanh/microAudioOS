@@ -40,10 +40,10 @@ In Listening Room → Audio setup:
 
 | Field | Standalone A | Dual A+B |
 |---|---|---|
-| Output target | local | root@ACTUAL_B_IP |
+| Output target | local | root@10.77.0.2 |
 | ALSA device | hw:CARD=ACTUAL_ID,DEV=0 | hw:CARD=ACTUAL_ID,DEV=0 |
 
-Obtain the actual card ID with aplay -l on the node connected to the DAC. Save endpoint, open Signal intelligence and probe while idle. Do not use default or plughw. Set DAC to USB-B, amplifier gain low. Native DS-10 EVO UPnP playback is an external baseline, not a supported mAOS output target.
+Save the target first (device may be blank), then probe while idle to discover the actual card ID. Save the hardware device before enqueuing. Alternatively use aplay -l on the node connected to the DAC. Save endpoint, open Signal intelligence and probe while idle. Do not use default or plughw. Set DAC to USB-B, amplifier gain low. Native DS-10 EVO UPnP playback is an external baseline, not a supported mAOS output target.
 
 ## 3. Web playback
 
@@ -59,7 +59,7 @@ From A console, while UI playback is idle:
 
 ```sh
 microaudio-play local hw:CARD=ACTUAL_ID,DEV=0 /mnt/music/Artist/Album/test.flac
-microaudio-play root@ACTUAL_B_IP hw:CARD=ACTUAL_ID,DEV=0 /mnt/music/Artist/Album/test.flac
+microaudio-play root@10.77.0.2 hw:CARD=ACTUAL_ID,DEV=0 /mnt/music/Artist/Album/test.flac
 ```
 
 Run one route at a time, substitute actual values and quote paths containing spaces. For native parser inspection of a known WAV (not FLAC) on a box containing maos-pcm:
@@ -68,7 +68,7 @@ Run one route at a time, substitute actual values and quote paths containing spa
 maos-pcm --inspect /path/to/test.wav
 ```
 
-Playback supports stereo integer PCM WAV, FLAC decoded on A, 16/24/32-bit container (including supported 24-valid-in-32), rates 8–384 kHz at parser level. Actual DAC support may be smaller. A native engine may widen 16/24-bit to 32-bit by integer left-alignment when needed; no resampling or software gain intended. Decoded track size is limited by free RAM (free tmpfs or available memory, less 128 MiB; local FLAC playback needs two copies), with a 2 GiB format ceiling. Use short test files first. DSD/DoP, float, multichannel, RF64 and unsupported formats are outside the current scope.
+Playback supports stereo integer PCM WAV, FLAC decoded on A, 16/24/32-bit container (including supported 24-valid-in-32), rates 8–384 kHz at parser level. Actual DAC support may be smaller. A native engine may widen 16/24-bit to 32-bit by integer left-alignment when needed; no resampling or software gain intended. Decoded track size is limited by free RAM (free tmpfs or available memory, less 128 MiB; local FLAC playback needs two copies), with a 2 GiB format ceiling. Both remote and direct FLAC decode now use /dev/shm on A; the sender is serialized. Use short test files first. DSD/DoP, float, multichannel, RF64 and unsupported formats are outside the current scope.
 
 ## 5. Read the evidence
 
@@ -108,7 +108,7 @@ Long sessions and 72-hour soak are v1.0 gates. Keep actual PASS/FAIL/NOT RUN and
 
 ## 7. Audio comparison
 
-Compare Pi4-direct, Pi5-direct, A+B/CM4, and native DS-10 EVO streaming with same track, gain, DAC filter/Chameleon, amplifier and measurement bandwidth. Where feasible, perform digital sample capture plus analog noise spectrum, THD+N, jitter sidebands, CPU/IRQ and power measurements. Level-matched blind listening if differences are suspected. A smaller OS, fewer interrupts or successful checksums alone do not establish audibly better sound.
+Compare CM4-direct, CM4+Pi4, CM4+Pi5, and native DS-10 EVO streaming with same track, gain, DAC filter/Chameleon, amplifier and measurement bandwidth. Where feasible, perform digital sample capture plus analog noise spectrum, THD+N, jitter sidebands, CPU/IRQ and power measurements. Level-matched blind listening if differences are suspected. A smaller OS, fewer interrupts or successful checksums alone do not establish audibly better sound.
 
 ## 8. Baseline if custom image fails
 

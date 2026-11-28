@@ -32,6 +32,21 @@ if grep -q ' /dev/shm tmpfs ' /proc/mounts; then
   echo 'MemAvailable: 131072 kB' > "$work/meminfo"
   if MAOS_MEMINFO="$work/meminfo" sh "$root/scripts/receive.sh" hw:0 64 "$hash" < "$work/input"; then echo "RAM limit ignored"; exit 1; fi
   test ! -e "$MICROAUDIO_TEST_MARKER"
+  printf '%s\n' 'MemAvailable: invalid kB' > "$work/meminfo"
+  if MAOS_MEMINFO="$work/meminfo" sh "$root/scripts/receive.sh" hw:0 64 "$hash" < "$work/input"; then echo "invalid RAM data accepted"; exit 1; fi
+  test ! -e "$MICROAUDIO_TEST_MARKER"
+  # Real FLAC decode to tmpfs, remote transport mocked. No DAC or real SSH.
+  if command -v flac >/dev/null && command -v python3 >/dev/null; then
+   python3 -c 'import sys,wave; w=wave.open(sys.argv[1],"wb"); w.setparams((2,2,44100,0,"NONE","")); w.writeframes(bytes(4096)); w.close()' "$work/test.wav"
+   flac -s -o "$work/test.flac" "$work/test.wav"
+   printf '%s\n' '#!/bin/sh' 'cat > "$MAOS_TEST_DECODED"' > "$work/ssh"
+   chmod +x "$work/ssh"
+   MAOS_TEST_DECODED="$work/decoded.wav" bash "$root/scripts/play.sh" root@10.77.0.2 hw:0 "$work/test.flac"
+   cmp "$work/test.wav" "$work/decoded.wav"
+   test ! -d "/dev/shm/maos-sender-$(id -u)"
+  else
+   echo "SKIP FLAC sender test (missing host dependencies)"
+  fi
 else
   echo "SKIP tmpfs staging test"
 fi

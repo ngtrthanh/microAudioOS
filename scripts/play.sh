@@ -6,19 +6,25 @@ target=$1; device=$2; source=$3
 [[ $target == local || $target =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || exit 2
 [[ $device =~ ^hw:[a-zA-Z0-9_=,.-]+$ ]] || exit 2
 [[ -f $source ]] || exit 2
-if [[ $target == local ]]; then
-  grep -q ' /dev/shm tmpfs ' /proc/mounts || { echo "tmpfs missing" >&2; exit 1; }
-  work=$(mktemp -d /dev/shm/maos.XXXXXX)
-else
-  work=$(mktemp -d)
-fi
- trap 'rm -rf -- "$work"' EXIT
+grep -q ' /dev/shm tmpfs ' /proc/mounts || { echo "tmpfs missing" >&2; exit 1; }
+# Serialize decode and transport on A, including CLI callers. Never allocate PCM on rootfs.
+umask 077
+lock=/dev/shm/maos-sender-$(id -u)
+mkdir "$lock" || { echo "sender busy (or stale lock after crash)" >&2; exit 1; }
+work=
+cleanup(){ if [[ -n $work ]]; then rm -rf -- "$work"; fi; rmdir "$lock"; }
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+work=$(mktemp -d /dev/shm/maos.XXXXXX)
 case "$source" in
   *.[Ff][Ll][Aa][Cc])
     # Adaptive decode limit from free space and available RAM, less 128 MiB.
     # Local playback holds two copies (decode and staging), so each gets half.
     ram=$(awk '/^MemAvailable:/{print $2}' "${MAOS_MEMINFO:-/proc/meminfo}")
     free=$(df -Pk "$work" | awk 'NR==2{print $4}')
+    [[ $ram =~ ^[0-9]+$ && $free =~ ^[0-9]+$ ]] || { echo "cannot determine RAM or tmpfs capacity" >&2; exit 1; }
     (( free < ram )) && ram=$free
     limit=$(( ram - 131072 ))
     [[ $target == local ]] && limit=$(( limit / 2 ))
@@ -27,7 +33,7 @@ case "$source" in
     (ulimit -f "$limit"; flac -d -s -o "$work/track.wav" -- "$source") || { echo "decode failed or track exceeds RAM limit of $((limit/1024)) MiB" >&2; exit 1; }
     wav=$work/track.wav ;;
   *.[Ww][Aa][Vv]) wav=$source ;;
-  *) echo "only WAV and FLAC in v0.1" >&2; exit 2 ;;
+  *) echo "only WAV and FLAC supported" >&2; exit 2 ;;
 esac
 size=$(wc -c < "$wav" | tr -d '[:space:]')
 (( size > 44 && size <= 2147483647 )) || { echo "WAV must be under 2 GiB and nonempty" >&2; exit 2; }
