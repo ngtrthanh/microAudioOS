@@ -4,8 +4,8 @@ Only use successful, verified artifacts from [BUILDME.md](BUILDME.md). This guid
 
 ## 1. Choose the hardware
 
-- A: Raspberry Pi 4 or 5; its matching image, spare microSD, adequate board-rated power, Ethernet, display and keyboard for first boot.
-- Default topology (see README): A is the CM4 on a dual-LAN carrier, B is the Pi connected to the DAC. Where this guide pairs boards differently, follow this line. A: onboard port to router, second port cabled to B (10.77.0.1 and 10.77.0.2). CM4 Lite uses microSD; eMMC module needs rpiboot and carrier-specific boot-mode procedure.
+- A: CM4 on Waveshare CM4-DUAL-ETH-MINI; onboard port to router (DHCP), second port directly to B (10.77.0.1/24). CM4 Lite uses microSD; eMMC needs rpiboot. Use a compatible powered USB hub for keyboard and music storage, or provision before connecting the disk. Confirm actual carrier behavior.
+- B: Pi4 or Pi5, matching image, spare microSD, board-rated power, Ethernet and USB DAC. Static 10.77.0.2/24; no default gateway.
 - DAC: Gold Note DS-10 EVO, USB-B input. Start with amplifier volume low; use only one audio USB source at a time.
 
 ## 2. Verify and flash
@@ -25,7 +25,7 @@ For CM4 eMMC consult [official Compute Module documentation](https://www.raspber
 
 ## 3. First boot (both boxes)
 
-Connect only to an isolated trusted lab LAN. These images are not hardened: root console and services, HTTP Basic auth without TLS on A, key-based root SSH on B. Set a strong local password immediately at console using passwd; never expose port 8080 or SSH to the Internet. DHCP is expected on eth0. Verify:
+Connect only to an isolated trusted lab LAN. These images are not hardened: root console and services, HTTP Basic auth without TLS on A, key-based root SSH on B. Set a strong local password immediately at console using passwd; never expose port 8080 or SSH to the Internet. A uses DHCP on its onboard NIC and a static private link; B uses only static 10.77.0.2/24. Interface names may vary. Verify:
 
 ```sh
 uname -a
@@ -73,12 +73,12 @@ ls /etc/dropbear
 Locate the actual host key; obtain its fingerprint locally with dropbearkey -y -f /etc/dropbear/ACTUAL_HOST_KEY. Verify the fingerprint on A before accepting the first SSH connection:
 
 ```sh
-ssh root@BOX_B_IP
+ssh root@10.77.0.2
 exit
-ssh -o BatchMode=yes -o StrictHostKeyChecking=yes root@BOX_B_IP 'aplay -l'
+ssh -o BatchMode=yes -o StrictHostKeyChecking=yes root@10.77.0.2 'aplay -l'
 ```
 
-Replace BOX_B_IP with its actual address. If the host fingerprint changed after a reflash, verify the new fingerprint on B console before updating the known_hosts entry. Do not disable StrictHostKeyChecking. Inspect Dropbear startup and flags if password login or forwarding remains available; source intent is not runtime evidence.
+Verify the private addresses with ip addr before pairing. If the host fingerprint changed after a reflash, verify the new fingerprint on B console before updating the known_hosts entry. Do not disable StrictHostKeyChecking. Inspect Dropbear startup and flags if password login or forwarding remains available; source intent is not runtime evidence.
 
 ## 6. DAC detection
 
@@ -97,7 +97,7 @@ Use actual stable card ID (not the example DAC). CM4 may need carrier-specific U
 | Symptom | Check |
 |---|---|
 | No boot | Correct board image, media, checksum, power, firmware/DTB |
-| No IP | Ethernet link, DHCP, eth0 naming, board config |
+| No IP | Ethernet link, onboard/PCIe NIC detection, router DHCP on A, static private addresses |
 | UI unavailable | A address, process, token file, startup script |
 | SSH failure | B host key verification, authorized key permissions, IP, service |
 | DAC missing | USB host mode, cable, input, kernel audio config |
