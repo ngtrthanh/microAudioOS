@@ -9,10 +9,51 @@ on:
       - 'scripts/**'
       - 'tests/**'
       - 'ui/**'
+      - 'engine/**'
+  pull_request:
+    paths:
+      - '.github/workflows/flash-images.yml'
+      - 'buildroot/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'ui/**'
+      - 'engine/**'
 permissions:
   contents: read
+concurrency:
+  group: maos-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install test dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential libasound2-dev flac
+      - name: Go unit tests and race detector
+        working-directory: ui
+        run: go vet ./... && go test -race ./...
+      - name: UI JavaScript syntax
+        run: |
+          python3 -c 'import pathlib,re; s=pathlib.Path("ui/index.html").read_text(); pathlib.Path("/tmp/maos.js").write_text(re.search(r"<script>(.*?)</script>",s,re.S).group(1))'
+          node --check /tmp/maos.js
+      - name: Strict PCM host build and deterministic WAV tests
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra -Werror engine/pcm.c -lasound -o /tmp/maos-pcm
+          python3 tests/test_pcm.py /tmp/maos-pcm
+      - name: Transport smoke tests
+        run: sh tests/smoke.sh
   build:
+    needs: test
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     strategy:
@@ -25,13 +66,8 @@ jobs:
         with:
           go-version: stable
           cache: false
-      - name: Test music UI
-        working-directory: ui
-        run: go test ./...
       - name: Install host dependencies
         run: sudo apt-get update && sudo apt-get install -y build-essential bc bison flex cpio rsync file wget unzip python3 libncurses-dev libssl-dev xz-utils gawk device-tree-compiler
-      - name: Smoke tests
-        run: sh tests/smoke.sh
       - name: Checkout pinned Buildroot release
         run: git clone --depth 1 --branch 2026.08.2 https://github.com/buildroot/buildroot.git "$RUNNER_TEMP/buildroot"
       - name: Build image
