@@ -55,6 +55,8 @@ jobs:
           ASAN_OPTIONS=halt_on_error=1:log_path=/tmp/maos-asan UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 /tmp/maos-fuzz
       - name: Transport smoke tests
         run: sh tests/smoke.sh
+      - name: Network role test
+        run: sh tests/test_net.sh
   build:
     needs: test
     if: github.event_name != 'pull_request'
