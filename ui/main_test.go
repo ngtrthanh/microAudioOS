@@ -80,3 +80,17 @@ func TestTaggedDiscsAcrossFolders(t *testing.T){
  got:=[]string{};for _,v:=range tracks{got=append(got,v.Title)}
  if strings.Join(got,",")!="one,two,ten"{t.Fatalf("cross-folder disc order: %v",got)}
 }
+
+func TestQueueRemovalVersion(t *testing.T){
+ a:=&App{state:Status{Queue:[]Track{{ID:"a"},{ID:"b"}},QueueVersion:4}}
+ for _,tc:=range []struct{body string;status int}{{"{\"Index\":0,\"ID\":\"a\",\"Version\":3}",409},{"{\"Index\":0,\"ID\":\"b\",\"Version\":4}",409},{"{\"Index\":0,\"ID\":\"a\"}",409},{"{\"Index\":0,\"ID\":\"a\",\"Version\":4}",200}}{
+  r:=httptest.NewRequest("POST","/api/remove",strings.NewReader(tc.body));w:=httptest.NewRecorder();a.api(w,r);if w.Code!=tc.status{t.Fatalf("%s: %d",tc.body,w.Code)}
+ }
+ if len(a.state.Queue)!=1||a.state.Queue[0].ID!="b"||a.state.QueueVersion!=5{t.Fatal(a.state)}
+}
+func TestFavoriteIdlePolicy(t *testing.T){
+ a:=&App{dir:t.TempDir(),tracks:[]Track{{ID:"a"}},collection:emptyCollection(),busy:true}
+ req:=func()*http.Request{return httptest.NewRequest("POST","/api/favorite",strings.NewReader("{\"ID\":\"a\",\"Favorite\":true}"))}
+ w:=httptest.NewRecorder();a.api(w,req());if w.Code!=409{t.Fatal(w.Code)}
+ a.busy=false;w=httptest.NewRecorder();a.api(w,req());if w.Code!=200||!a.collection.Favorites["a"]{t.Fatal(w.Code)}
+}
