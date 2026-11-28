@@ -65,7 +65,7 @@ type Status struct {
 }
 type App struct {
  mu sync.Mutex
- root, dir, player, token string
+ root, dir, player, token, agentToken string
  tracks []Track
  cfg Config
  state Status
@@ -228,17 +228,20 @@ func main(){
  addr:=flag.String("listen","127.0.0.1:8080","HTTP address; use trusted LAN only")
  root:=flag.String("music","/mnt/music","music root")
  dir:=flag.String("state","/root/.maos-ui","private state directory")
+ initAgent:=flag.Bool("init-agent-token",false,"Create read-only agent credential locally and exit")
  player:=flag.String("player","/usr/local/bin/microaudio-play","player script")
  flag.Parse()
  if e:=os.MkdirAll(*dir,0700);e!=nil{log.Fatal(e)}
+ if *initAgent{if e:=initAgentToken(*dir);e!=nil{log.Fatal(e)};fmt.Println("Agent token created; restart UI to enable.");return}
+ agentToken,e:=readAgentToken(*dir);if e!=nil{log.Fatal(e)}
  tokenPath:=filepath.Join(*dir,"token");b,e:=os.ReadFile(tokenPath)
  if os.IsNotExist(e){x:=make([]byte,24);if _,e=rand.Read(x);e!=nil{log.Fatal(e)};b=[]byte(hex.EncodeToString(x));if e=os.WriteFile(tokenPath,b,0600);e!=nil{log.Fatal(e)}}else if e!=nil{log.Fatal(e)}
  token:=strings.TrimSpace(string(b));if len(token)<32{log.Fatal("invalid token")}
  abs,e:=filepath.Abs(*root);if e!=nil{log.Fatal(e)}
- a:=&App{root:abs,dir:*dir,player:*player,token:token,cfg:Config{Target:"root@10.77.0.2"},state:Status{Phase:"IDLE",Queue:[]Track{}},tracks:[]Track{}}
+ a:=&App{root:abs,dir:*dir,player:*player,token:token,agentToken:agentToken,cfg:Config{Target:"root@10.77.0.2"},state:Status{Phase:"IDLE",Queue:[]Track{}},tracks:[]Track{}}
  if b,e:=os.ReadFile(filepath.Join(*dir,"config.json"));e==nil{if json.Unmarshal(b,&a.cfg)!=nil||!validTarget(a.cfg.Target)||(a.cfg.Device!=""&&!deviceRE.MatchString(a.cfg.Device)){a.cfg=Config{Target:"root@10.77.0.2"}}}
  if t,e:=scan(abs);e==nil{a.tracks=t}else{a.state.Message=e.Error()}
  mux:=http.NewServeMux();mux.HandleFunc("/api/",a.api);mux.HandleFunc("/",func(w http.ResponseWriter,r *http.Request){if r.URL.Path!="/"||r.Method!="GET"{http.NotFound(w,r);return};w.Header().Set("Content-Type","text/html; charset=utf-8");w.Write(page)})
  fmt.Printf("mAOS UI %s; username maos; password file %s\n",*addr,tokenPath)
- log.Fatal((&http.Server{Addr:*addr,Handler:a.auth(mux),ReadHeaderTimeout:5*time.Second,ReadTimeout:15*time.Second,WriteTimeout:60*time.Second,IdleTimeout:60*time.Second,MaxHeaderBytes:16384}).ListenAndServe())
+ log.Fatal((&http.Server{Addr:*addr,Handler:http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){if strings.HasPrefix(r.URL.Path,"/api/agent/"){a.agentAPI(w,r);return};a.auth(mux).ServeHTTP(w,r)}),ReadHeaderTimeout:5*time.Second,ReadTimeout:15*time.Second,WriteTimeout:60*time.Second,IdleTimeout:60*time.Second,MaxHeaderBytes:16384}).ListenAndServe())
 }
