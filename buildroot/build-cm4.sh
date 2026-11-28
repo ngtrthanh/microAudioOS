@@ -2,11 +2,11 @@
 # Experimental, not yet built or hardware-qualified. Run on an x86-64 Linux build host.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-br=$(realpath "${1:?usage: build-cm4.sh /path/to/verified/buildroot-2026.08.2 [output-dir]}")
+br=$(realpath "${1:?usage: build-cm4.sh /path/to/verified/buildroot-2026.08.1 [output-dir]}")
 out=$(realpath -m "${2:-$root/out/cm4}")
 mkdir -p "$out"
-[[ -f $br/configs/raspberrypi4_64_defconfig ]] || exit 2
-make -C "$br" O="$out" raspberrypi4_64_defconfig
+[[ -f $br/configs/raspberrypicm4io_64_defconfig ]] || exit 2
+make -C "$br" O="$out" raspberrypicm4io_64_defconfig
 overlay=$out/microaudio-overlay
 mkdir -p "$overlay/usr/local/bin" "$overlay/etc/default" "$overlay/root/.ssh"
 install -m 755 "$root/scripts/receive.sh" "$overlay/usr/local/bin/microaudio-receive"
