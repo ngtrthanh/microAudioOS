@@ -40,7 +40,7 @@ INIT
 chmod 755 "$overlay/etc/init.d/S05maos"
 required=()
 # Both boards support direct ALSA USB playback.
-for key in BR2_PACKAGE_ALSA_LIB BR2_PACKAGE_ALSA_UTILS BR2_PACKAGE_ALSA_UTILS_APLAY BR2_PACKAGE_USBUTILS; do setcfg "$key" y; required+=("$key"); done
+for key in BR2_PACKAGE_ALSA_LIB BR2_PACKAGE_ALSA_UTILS BR2_PACKAGE_ALSA_UTILS_APLAY; do setcfg "$key" y; required+=("$key"); done
 install -m 755 "$root/scripts/receive.sh" "$overlay/usr/local/bin/microaudio-receive"
 old=$(sed -n 's/^BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="\(.*\)"/\1/p' "$cfg")
 setcfg BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES "\"$old $root/buildroot/audio.fragment\""
@@ -63,8 +63,7 @@ INITUI
  chmod 755 "$overlay/etc/init.d/S90maos-ui"
  # HTTP UI is limited to trusted LAN; no SSH server on A.
 else
- for key in BR2_PACKAGE_ALSA_LIB BR2_PACKAGE_ALSA_UTILS BR2_PACKAGE_ALSA_UTILS_APLAY BR2_PACKAGE_DROPBEAR BR2_PACKAGE_USBUTILS; do setcfg "$key" y; required+=("$key"); done
- install -m 755 "$root/scripts/receive.sh" "$overlay/usr/local/bin/microaudio-receive"
+ for key in BR2_PACKAGE_DROPBEAR; do setcfg "$key" y; required+=("$key"); done
  install -m 755 "$root/scripts/snapshot.sh" "$overlay/usr/local/bin/microaudio-snapshot"
  printf '%s\n' 'DROPBEAR_ARGS="-s -j -k"' > "$overlay/etc/default/dropbear"
  # The generic image contains no public or private user keys.
@@ -73,7 +72,15 @@ else
 fi
 make -C "$br" O="$out" olddefconfig
 for key in "${required[@]}"; do grep -qx "$key=y" "$cfg" || { echo "missing $key"; exit 1; }; done
+# Build the target ALSA library and toolchain before compiling the native player.
+make -C "$br" O="$out" -j"${JOBS:-$(nproc)}" alsa-lib
+cross=("$out"/host/bin/aarch64*-gcc)
+[[ ${#cross[@]} -eq 1 && -x ${cross[0]} ]] || { echo "ambiguous or absent ARM64 toolchain"; exit 1; }
+"${cross[0]}" -std=c11 -O2 -Wall -Wextra -Werror "$root/engine/pcm.c" -lasound -o "$overlay/usr/local/bin/maos-pcm"
+touch "$overlay/etc/maos-strict-pcm"
 make -C "$br" O="$out" -j"${JOBS:-$(nproc)}"
+test -x "$out/target/usr/local/bin/maos-pcm"
+test -f "$out/target/etc/maos-strict-pcm"
 if [[ $role == A ]]; then
  test -x "$out/target/bin/bash" || test -x "$out/target/usr/bin/bash"
  test -x "$out/target/usr/bin/flac"
