@@ -7,7 +7,7 @@ device=$1; size=$2; hash=$3
 case "$device" in hw:*) ;; *) exit 2;; esac
 case "$device" in *[!a-zA-Z0-9_:,=.-]*) exit 2;; esac
 case "$size" in ''|0*|*[!0-9]*) exit 2;; esac
-[ "${#size}" -le 9 ] && [ "$size" -gt 44 ] && [ "$size" -le 134217728 ] || exit 2
+[ "${#size}" -le 10 ] && [ "$size" -gt 44 ] && [ "$size" -le 2147483647 ] || exit 2
 case "$hash" in *[!a-f0-9]*) exit 2;; esac
 [ "${#hash}" -eq 64 ] || exit 2
 # Refuse to fall back to disk. /dev/shm is tmpfs on the supported profiles.
@@ -20,8 +20,15 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
 wav=$lock/track.wav
+# Adaptive limit: smaller of free tmpfs and available RAM, less a 128 MiB reserve.
+meminfo=${MAOS_MEMINFO:-/proc/meminfo}
+ram=$(awk '/^MemAvailable:/{print $2}' "$meminfo")
+shm=$(df -Pk "$lock" | awk 'NR==2{print $4}')
+[ "$shm" -lt "$ram" ] && ram=$shm
+limit=$(( (ram - 131072) * 1024 ))
+[ "$size" -le "$limit" ] || { echo "track needs $((size/1048576)) MiB; RAM allows $((limit > 0 ? limit/1048576 : 0)) MiB" >&2; exit 1; }
 # Read at most the declared length + 1; reject truncation or trailing bytes.
-timeout 120 head -c "$((size+1))" > "$wav"
+timeout "$((120 + size/5242880))" head -c "$((size+1))" > "$wav"
 actual=$(wc -c < "$wav")
 [ "$actual" -eq "$size" ] || { echo "length mismatch" >&2; exit 1; }
 actual_hash=$(sha256sum < "$wav"); actual_hash=${actual_hash%% *}
