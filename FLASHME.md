@@ -5,7 +5,7 @@ Only use successful, verified artifacts from [BUILDME.md](BUILDME.md). This guid
 ## 1. Choose the hardware
 
 - A: Raspberry Pi 4 or 5; its matching image, spare microSD, adequate board-rated power, Ethernet, display and keyboard for first boot.
-- B (optional): CM4 with compatible carrier, wired Ethernet, suitable power, known USB host port. CM4 Lite uses microSD; eMMC module needs rpiboot and carrier-specific boot-mode procedure.
+- Default topology (see README): A is the CM4 on a dual-LAN carrier, B is the Pi connected to the DAC. Where this guide pairs boards differently, follow this line. A: onboard port to router, second port cabled to B (10.77.0.1 and 10.77.0.2). CM4 Lite uses microSD; eMMC module needs rpiboot and carrier-specific boot-mode procedure.
 - DAC: Gold Note DS-10 EVO, USB-B input. Start with amplifier volume low; use only one audio USB source at a time.
 
 ## 2. Verify and flash
@@ -13,11 +13,11 @@ Only use successful, verified artifacts from [BUILDME.md](BUILDME.md). This guid
 Extract the Actions artifact ZIP. From the extracted directory:
 
 ```sh
-sha256sum -c mAOS-A-pi4-arm64.img.xz.sha256
-xz -t mAOS-A-pi4-arm64.img.xz
+sha256sum -c mAOS-A-cm4-arm64.img.xz.sha256
+xz -t mAOS-A-cm4-arm64.img.xz
 ```
 
-Substitute the exact filename for Pi5 or CM4. On Windows use Get-FileHash -Algorithm SHA256 FILE.img.xz and compare to the supplied .sha256. Record the buildinfo commit for both boxes.
+Substitute the exact filename for the Pi image. On Windows use Get-FileHash -Algorithm SHA256 FILE.img.xz and compare to the supplied .sha256. Record the buildinfo commit for both boxes.
 
 Use [Raspberry Pi Imager](https://www.raspberrypi.com/software/) → Choose OS → Use custom → select matching .img.xz (decompress first if the installed imager does not accept it). Select a spare target by capacity and device identity. **Flashing erases that target.** Back up existing media. Do not use automatic OS customization expecting it to configure Buildroot.
 
@@ -38,7 +38,7 @@ free -m
 ls -l /usr/local/bin/maos-pcm
 ```
 
-Expected hostnames maos-A-pi4, maos-A-pi5, maos-B-cm4. Use actual IP address, not an assumption about mDNS. Ensure /dev/shm is tmpfs. If absent diagnose S05maos startup rather than staging audio on disk. Inspect boot errors and kernel messages with dmesg.
+Expected hostnames maos-A-cm4, maos-B-pi4 or maos-B-pi5. Use actual IP address, not an assumption about mDNS. Ensure /dev/shm is tmpfs. If absent diagnose S05maos startup rather than staging audio on disk. Inspect boot errors and kernel messages with dmesg.
 
 ## 4. Box A UI
 

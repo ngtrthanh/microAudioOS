@@ -21,29 +21,22 @@ An independent, minimal Linux music server and digital audio transport for Raspb
 ## Hardware and routing
 
 ```text
-                Phone / tablet / desktop
-                          |
-                    HTTP Listening Room
-                          |
-                  Box A: Pi 4 or Pi 5
-                Library / FLAC / RAM / Go
-                    /                 \
-             local USB           wired Ethernet / SSH
-                 |                     |
-                 |              Box B: CM4 / RAM
-                 |                     |
-                 +------ USB-B --------+
-                          |
-                   Gold Note DS-10 EVO
+Router (phone / PC) --- LAN --- Box A: CM4, dual LAN (library, UI, FLAC decode)
+                                   |
+                          private Ethernet 10.77.0.0/24
+                                   |
+                                Box B: Pi 4 or Pi 5 (RAM, ALSA)
+                                   |
+                                 USB-B --- Gold Note DS-10 EVO
 ```
 
-These are alternative routes, not simultaneous connections to the same DAC. Native DS-10 EVO network streaming is a comparison baseline and planned integration, not a currently implemented mAOS output mode.
+Default topology: A on its onboard port takes DHCP from the router; the second port is 10.77.0.1 and B is 10.77.0.2. Set the UI target to root@10.77.0.2. Other role assignments need the fourth build argument and are not covered by CI. Native DS-10 EVO network streaming is a comparison baseline and planned integration, not a currently implemented mAOS output mode.
 
 | Board | Role | Buildroot profile |
 |---|---|---|
-| Raspberry Pi 4 | A, server or direct playback | raspberrypi4_64_defconfig |
-| Raspberry Pi 5 | A, server or direct playback | raspberrypi5_defconfig |
-| Compute Module 4 | B, dedicated endpoint | raspberrypicm4io_64_defconfig |
+| Raspberry Pi 4 | B, endpoint | raspberrypi4_64_defconfig |
+| Raspberry Pi 5 | B, endpoint | raspberrypi5_defconfig |
+| Compute Module 4 + dual-LAN carrier | A, server | raspberrypicm4io_64_defconfig |
 
 All profiles target ARM64; actual carrier, USB host configuration, firmware, RAM size and storage must be verified on each unit. Gold Note DS-10 EVO is the reference, not a hardcoded ALSA card name.
 

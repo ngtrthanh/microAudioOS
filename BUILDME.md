@@ -66,19 +66,19 @@ JOBS=4 bash buildroot/build-image.sh pi5 ../buildroot-2026.08.2 out/pi5
 JOBS=4 bash buildroot/build-image.sh cm4 ../buildroot-2026.08.2 out/cm4
 ```
 
-For the initial test only one A image plus CM4 B is needed. For direct USB only A is needed. The script configures board defaults, ALSA and audio kernel fragment, builds the native player with the Buildroot cross-compiler, embeds the ARM64 Go UI on A, builds the SD image, then compresses and hashes it.
+Default roles: CM4 is A, Pi4/Pi5 is B (override with a fourth argument A or B). Build the CM4 image plus the image matching your Pi. The script configures board defaults, ALSA and audio kernel fragment, builds the native player with the Buildroot cross-compiler, embeds the ARM64 Go UI on A, builds the SD image, then compresses and hashes it.
 
 | Board | Output relative to repository |
 |---|---|
-| Pi4 | out/pi4/dist/mAOS-A-pi4-arm64.img.xz |
-| Pi5 | out/pi5/dist/mAOS-A-pi5-arm64.img.xz |
-| CM4 | out/cm4/dist/mAOS-B-cm4-arm64.img.xz |
+| Pi4 | out/pi4/dist/mAOS-B-pi4-arm64.img.xz |
+| Pi5 | out/pi5/dist/mAOS-B-pi5-arm64.img.xz |
+| CM4 | out/cm4/dist/mAOS-A-cm4-arm64.img.xz |
 
 Each dist directory also contains .img.xz.sha256, .config and .buildinfo files. Uncompressed image is under out/BOARD/images/sdcard.img. Check file existence and checksum; do not infer success merely from a build starting.
 
 ```sh
-(cd out/pi4/dist && sha256sum -c mAOS-A-pi4-arm64.img.xz.sha256)
-(cd out/cm4/dist && sha256sum -c mAOS-B-cm4-arm64.img.xz.sha256)
+(cd out/pi4/dist && sha256sum -c mAOS-B-pi4-arm64.img.xz.sha256)
+(cd out/cm4/dist && sha256sum -c mAOS-A-cm4-arm64.img.xz.sha256)
 file out/pi4/target/usr/local/bin/maos-pcm
 file out/pi4/target/usr/local/bin/maos-ui
 file out/cm4/target/usr/local/bin/maos-pcm

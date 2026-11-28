@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # Build an experimental flash image. Linux non-root build user.
 set -euo pipefail
-[[ $# == 3 ]] || { echo "usage: $0 pi4|pi5|cm4 BUILDROOT_SOURCE OUTPUT"; exit 2; }
+# Default topology: router - CM4 (A, dual LAN) - Pi (B) - USB DAC.
+[[ $# == 3 || $# == 4 ]] || { echo "usage: $0 pi4|pi5|cm4 BUILDROOT_SOURCE OUTPUT [A|B]"; exit 2; }
 board=$1; br=$(realpath "$2"); out=$(realpath -m "$3")
 root=$(cd "$(dirname "$0")/.." && pwd)
 case "$board" in
- pi4) def=raspberrypi4_64_defconfig; role=A;;
- pi5) def=raspberrypi5_defconfig; role=A;;
- cm4) def=raspberrypicm4io_64_defconfig; role=B;;
+ pi4) def=raspberrypi4_64_defconfig; role=B;;
+ pi5) def=raspberrypi5_defconfig; role=B;;
+ cm4) def=raspberrypicm4io_64_defconfig; role=A;;
  *) exit 2;;
 esac
+role=${4:-$role}
+[[ $role == A || $role == B ]] || exit 2
 test -f "$br/configs/$def"
 mkdir -p "$out"
 make -C "$br" O="$out" "$def"
@@ -24,7 +27,8 @@ setcfg() {
  printf '%s=%s\n' "$key" "$value" >> "$cfg"
 }
 setcfg BR2_TARGET_GENERIC_HOSTNAME "\"maos-$role-$board\""
-setcfg BR2_SYSTEM_DHCP '"eth0"'
+# netsetup.sh owns the Ethernet ports.
+setcfg BR2_SYSTEM_DHCP '""'
 setcfg BR2_ROOTFS_OVERLAY "\"$overlay\""
 setcfg BR2_TARGET_ROOTFS_EXT2_SIZE '"256M"'
 # Set mount points at runtime; do not let playback fall back to disk.
@@ -38,12 +42,21 @@ start)
 esac
 INIT
 chmod 755 "$overlay/etc/init.d/S05maos"
+install -m 755 "$root/buildroot/netsetup.sh" "$overlay/etc/init.d/S41maosnet"
+printf '%s\n' "$role" > "$overlay/etc/maos-role"
 required=()
 # Both boards support direct ALSA USB playback.
 for key in BR2_PACKAGE_ALSA_LIB BR2_PACKAGE_ALSA_UTILS BR2_PACKAGE_ALSA_UTILS_APLAY; do setcfg "$key" y; required+=("$key"); done
 install -m 755 "$root/scripts/receive.sh" "$overlay/usr/local/bin/microaudio-receive"
 old=$(sed -n 's/^BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="\(.*\)"/\1/p' "$cfg")
-setcfg BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES "\"$old $root/buildroot/audio.fragment\""
+fragments="$old $root/buildroot/audio.fragment"
+if [[ $role == A ]]; then
+ fragments="$fragments $root/buildroot/dual-lan.fragment"
+ setcfg BR2_PACKAGE_LINUX_FIRMWARE y
+ setcfg BR2_PACKAGE_LINUX_FIRMWARE_RTL_8169 y
+ required+=(BR2_PACKAGE_LINUX_FIRMWARE_RTL_8169)
+fi
+setcfg BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES "\"$fragments\""
 setcfg BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES "\"$root/buildroot/busybox.fragment\""
 if [[ $role == A ]]; then
  for key in BR2_PACKAGE_BASH BR2_PACKAGE_FLAC BR2_PACKAGE_OPENSSH BR2_PACKAGE_OPENSSH_CLIENT; do setcfg "$key" y; required+=("$key"); done
