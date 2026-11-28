@@ -1,0 +1,2 @@
+# scripts/receive.sh bounds staging with timeout(1); not in Buildroot default BusyBox.
+CONFIG_TIMEOUT=y

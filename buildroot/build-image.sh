@@ -44,6 +44,7 @@ for key in BR2_PACKAGE_ALSA_LIB BR2_PACKAGE_ALSA_UTILS BR2_PACKAGE_ALSA_UTILS_AP
 install -m 755 "$root/scripts/receive.sh" "$overlay/usr/local/bin/microaudio-receive"
 old=$(sed -n 's/^BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="\(.*\)"/\1/p' "$cfg")
 setcfg BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES "\"$old $root/buildroot/audio.fragment\""
+setcfg BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES "\"$root/buildroot/busybox.fragment\""
 if [[ $role == A ]]; then
  for key in BR2_PACKAGE_BASH BR2_PACKAGE_FLAC BR2_PACKAGE_OPENSSH BR2_PACKAGE_OPENSSH_CLIENT; do setcfg "$key" y; required+=("$key"); done
  setcfg BR2_PACKAGE_OPENSSH_SERVER n
@@ -85,6 +86,8 @@ touch "$overlay/etc/maos-strict-pcm"
 make -C "$br" O="$out" -j"${JOBS:-$(nproc)}"
 test -x "$out/target/usr/local/bin/maos-pcm"
 test -f "$out/target/etc/maos-strict-pcm"
+# receive.sh cannot stage audio without this applet.
+test -x "$out/target/usr/bin/timeout" || test -x "$out/target/bin/timeout" || { echo "missing timeout applet"; exit 1; }
 if [[ $role == A ]]; then
  test -x "$out/target/bin/bash" || test -x "$out/target/usr/bin/bash"
  test -x "$out/target/usr/bin/flac"

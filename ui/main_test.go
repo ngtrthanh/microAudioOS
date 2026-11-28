@@ -29,3 +29,23 @@ func TestAuthenticationAndConfig(t *testing.T){
  }
  if a.cfg.Target!="root@192.168.1.10"{t.Fatal("config not persisted")}
 }
+func flacWithTags(tags ...string)[]byte{
+ le:=func(n int)[]byte{return []byte{byte(n),byte(n>>8),byte(n>>16),byte(n>>24)}}
+ c:=append(le(0),le(len(tags))...)
+ for _,s:=range tags{c=append(c,le(len(s))...);c=append(c,s...)}
+ return append([]byte{'f','L','a','C',132,0,byte(len(c)>>8),byte(len(c))},c...)
+}
+func TestScanSkipsHiddenAndOrdersByTags(t *testing.T){
+ root:=t.TempDir();album:=filepath.Join(root,"Artist","Album")
+ for _,d:=range []string{album,filepath.Join(root,".Trashes")}{if e:=os.MkdirAll(d,0700);e!=nil{t.Fatal(e)}}
+ for p,b:=range map[string][]byte{
+  filepath.Join(album,"a.flac"):flacWithTags("TITLE=ten","TRACKNUMBER=10"),
+  filepath.Join(album,"b.flac"):flacWithTags("TITLE=two","TRACKNUMBER=2/10"),
+  filepath.Join(album,"c.flac"):flacWithTags("TITLE=disc2","DISCNUMBER=2","TRACKNUMBER=1"),
+  filepath.Join(album,"._a.flac"):[]byte("resource fork"),
+  filepath.Join(root,".Trashes","old.wav"):[]byte("x"),
+ }{if e:=os.WriteFile(p,b,0600);e!=nil{t.Fatal(e)}}
+ tracks,e:=scan(root);if e!=nil{t.Fatal(e)}
+ got:=[]string{};for _,v:=range tracks{got=append(got,v.Title)}
+ if strings.Join(got,",")!="two,ten,disc2"{t.Fatalf("order or hidden files: %v",got)}
+}
