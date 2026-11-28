@@ -55,6 +55,7 @@ type Status struct {
  Current *Track
  Queue []Track
  Verified bool
+ Hardware string
  Message string
  Probe string
  ProbeAt string
@@ -173,7 +174,9 @@ type capture struct{ a *App; tail string }
 func (c *capture) Write(p []byte)(int,error){
  c.a.mu.Lock();defer c.a.mu.Unlock()
  c.tail+=string(p);if len(c.tail)>8192{c.tail=c.tail[len(c.tail)-8192:]}
- if strings.Contains(c.tail,"verified WAV SHA256="){c.a.state.Verified=true;c.a.state.Phase="PLAYBACK SESSION"}
+ if strings.Contains(c.tail,"verified WAV SHA256="){c.a.state.Verified=true;if c.a.state.Phase=="STAGING"{c.a.state.Phase="OPENING DAC"}}
+ for _,line:=range strings.Split(c.tail,"\n"){if strings.HasPrefix(line,"mAOS hardware PCM ")&&strings.HasSuffix(c.tail,"\n"){c.a.state.Hardware=line;c.a.state.Phase="PLAYBACK SESSION"}}
+ if strings.Contains(c.tail,"mAOS baseline ALSA playback starting"){c.a.state.Phase="PLAYBACK SESSION"}
  c.a.state.Message=c.tail
  return len(p),nil
 }
@@ -181,7 +184,7 @@ func (a *App) run(){
  for {
   a.mu.Lock()
   if len(a.state.Queue)==0{a.busy=false;a.state.Current=nil;if a.state.Phase!="ERROR"{a.state.Phase="IDLE"};a.mu.Unlock();return}
-  t:=a.state.Queue[0];a.state.Queue=a.state.Queue[1:];a.state.Current=&t;a.state.Phase="STAGING";a.state.Verified=false;a.state.Message="";a.state.Started=time.Now().Format(time.RFC3339);cfg:=a.cfg
+  t:=a.state.Queue[0];a.state.Queue=a.state.Queue[1:];a.state.Current=&t;a.state.Phase="STAGING";a.state.Verified=false;a.state.Hardware="";a.state.Message="";a.state.Started=time.Now().Format(time.RFC3339);cfg:=a.cfg
   a.mu.Unlock()
   // Reject media replaced with symlink after scanning. Trusted read-only music mount expected.
   inf,e:=os.Lstat(t.path)
