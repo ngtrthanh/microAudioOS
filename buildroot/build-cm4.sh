@@ -15,6 +15,7 @@ printf '%s\n' 'DROPBEAR_ARGS="-s"' > "$overlay/etc/default/dropbear"
 chmod 700 "$overlay/root/.ssh"
 # Console-only until a specific authorized public key is provided. Never copy private keys.
 if [[ -n ${MICROAUDIO_PUBKEY:-} ]]; then
+  [[ $(wc -l < "$MICROAUDIO_PUBKEY") -eq 1 ]] && grep -Eq "^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)) [A-Za-z0-9+/=]+( |$)" "$MICROAUDIO_PUBKEY" || { echo "expected one public key line" >&2; exit 2; }
   ssh-keygen -l -f "$MICROAUDIO_PUBKEY" >/dev/null
   install -m 600 "$MICROAUDIO_PUBKEY" "$overlay/root/.ssh/authorized_keys"
 else
