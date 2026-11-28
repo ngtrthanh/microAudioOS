@@ -68,7 +68,7 @@ type App struct {
  tracks []Track
  cfg Config
  state Status
- busy, probing bool
+ busy, probing, importing bool
 }
 var targetRE=regexp.MustCompile("^[a-zA-Z0-9_][a-zA-Z0-9_.-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*$")
 func validTarget(s string)bool{return s=="local"||targetRE.MatchString(s)}
@@ -115,6 +115,7 @@ func (a *App) auth(h http.Handler)http.Handler{return http.HandlerFunc(func(w ht
  h.ServeHTTP(w,r)
 })}
 func (a *App) api(w http.ResponseWriter,r *http.Request){
+ if strings.HasPrefix(r.URL.Path,"/api/import/"){a.importAPI(w,r);return}
  a.mu.Lock();defer a.mu.Unlock()
  switch r.URL.Path{
  case "/api/library":
@@ -130,21 +131,21 @@ func (a *App) api(w http.ResponseWriter,r *http.Request){
   if r.Method!="POST"{fail(w,405,"POST required");return}
   switch r.URL.Path{
   case "/api/scan":
-   if a.busy||a.probing{fail(w,409,"Finish playback first");return}
+   if a.busy||a.probing||a.importing{fail(w,409,"Finish playback first");return}
    tracks,e:=scan(a.root);if e!=nil{fail(w,400,e.Error());return};a.tracks=tracks;reply(w,map[string]int{"count":len(tracks)})
   case "/api/config":
-   if a.busy||a.probing{fail(w,409,"Finish playback first");return}
+   if a.busy||a.probing||a.importing{fail(w,409,"Finish playback first");return}
    var c Config;if !decode(w,r,&c){return}
    if !validTarget(c.Target)||!deviceRE.MatchString(c.Device){fail(w,400,"Use local or user@host and hw:CARD=ID,DEV=0");return}
    b,_:=json.Marshal(c);if e:=os.WriteFile(filepath.Join(a.dir,"config.json.tmp"),b,0600);e!=nil{fail(w,500,e.Error());return}
    if e:=os.Rename(filepath.Join(a.dir,"config.json.tmp"),filepath.Join(a.dir,"config.json"));e!=nil{fail(w,500,e.Error());return}
    a.cfg=c;a.state.Probe="";a.state.ProbeAt="";reply(w,c)
   case "/api/probe":
-   if a.busy||a.probing{fail(w,409,"Finish playback first");return}
+   if a.busy||a.probing||a.importing{fail(w,409,"Finish playback first");return}
    if !validTarget(a.cfg.Target){fail(w,400,"Configure endpoint first");return}
    a.probing=true;c:=a.cfg;go a.probe(c);reply(w,map[string]bool{"started":true})
   case "/api/enqueue":
-   if a.probing{fail(w,409,"Probe in progress");return}
+   if a.probing||a.importing{fail(w,409,"Probe or import in progress");return}
    if !validTarget(a.cfg.Target)||!deviceRE.MatchString(a.cfg.Device){fail(w,400,"Configure endpoint first");return}
    var req struct{IDs []string};if !decode(w,r,&req){return}
    if len(req.IDs)==0||len(req.IDs)+len(a.state.Queue)>500{fail(w,400,"Queue limit 500");return}
