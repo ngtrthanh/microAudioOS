@@ -41,7 +41,9 @@ chmod 755 "$overlay/etc/init.d/S05maos"
 required=()
 if [[ $role == A ]]; then
  for key in BR2_PACKAGE_BASH BR2_PACKAGE_FLAC BR2_PACKAGE_OPENSSH BR2_PACKAGE_OPENSSH_CLIENT; do setcfg "$key" y; required+=("$key"); done
+ setcfg BR2_PACKAGE_OPENSSH_SERVER n
  install -m 755 "$root/scripts/play.sh" "$overlay/usr/local/bin/microaudio-play"
+ sed -i 's/work=$(mktemp -d)/work=$(mktemp -d \/dev\/shm\/maos.XXXXXX)/' "$overlay/usr/local/bin/microaudio-play"
  # Box A console only for this prototype. No network login service.
 else
  for key in BR2_PACKAGE_ALSA_LIB BR2_PACKAGE_ALSA_UTILS BR2_PACKAGE_ALSA_UTILS_APLAY BR2_PACKAGE_DROPBEAR BR2_PACKAGE_USBUTILS; do setcfg "$key" y; required+=("$key"); done
