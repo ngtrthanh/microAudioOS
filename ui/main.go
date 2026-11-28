@@ -62,6 +62,7 @@ type Status struct {
  ProbeAt string
  Started string
  Completed int
+ QueueVersion uint64
 }
 type App struct {
  mu sync.Mutex
@@ -70,6 +71,8 @@ type App struct {
  cfg Config
  state Status
  busy, probing, importing bool
+ collection Collection
+ collectionError string
 }
 var targetRE=regexp.MustCompile("^[a-zA-Z0-9_][a-zA-Z0-9_.-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*$")
 func validTarget(s string)bool{return s=="local"||targetRE.MatchString(s)}
@@ -137,6 +140,8 @@ func (a *App) api(w http.ResponseWriter,r *http.Request){
  if strings.HasPrefix(r.URL.Path,"/api/import/"){a.importAPI(w,r);return}
  a.mu.Lock();defer a.mu.Unlock()
  switch r.URL.Path{
+ case "/api/collection":
+  if r.Method!="GET"{fail(w,405,"GET required");return};reply(w,struct{Collection;Error string}{a.collection,a.collectionError})
  case "/api/library":
   if r.Method!="GET"{fail(w,405,"GET required");return};reply(w,a.tracks)
  case "/api/status":
@@ -149,6 +154,16 @@ func (a *App) api(w http.ResponseWriter,r *http.Request){
  default:
   if r.Method!="POST"{fail(w,405,"POST required");return}
   switch r.URL.Path{
+  case "/api/favorite":
+   if a.busy||a.importing||a.probing{fail(w,409,"Finish playback or current operation first");return}
+   if a.collectionError!=""{fail(w,409,"Collection state unavailable; inspect state file");return}
+   var req struct{ID string;Favorite bool};if !decode(w,r,&req){return}
+   if _,ok:=a.find(req.ID);!ok{fail(w,404,"Unknown track");return}
+   n:=cloneCollection(a.collection)
+   if req.Favorite{n.Favorites[req.ID]=true}else{delete(n.Favorites,req.ID)}
+   if len(n.Favorites)>maxFavorites{fail(w,400,"Favorites limit reached");return}
+   if e:=saveCollection(a.dir,n);e!=nil{fail(w,500,"Could not save collection");return}
+   a.collection=n;reply(w,n)
   case "/api/scan":
    if a.busy||a.probing||a.importing{fail(w,409,"Finish playback first");return}
    tracks,e:=scan(a.root);if e!=nil{fail(w,400,e.Error());return};a.tracks=tracks;reply(w,map[string]int{"count":len(tracks)})
@@ -169,15 +184,15 @@ func (a *App) api(w http.ResponseWriter,r *http.Request){
    var req struct{IDs []string};if !decode(w,r,&req){return}
    if len(req.IDs)==0||len(req.IDs)+len(a.state.Queue)>500{fail(w,400,"Queue limit 500");return}
    items:=[]Track{};for _,id:=range req.IDs{t,ok:=a.find(id);if !ok{fail(w,404,"Unknown track");return};items=append(items,t)}
-   a.state.Queue=append(a.state.Queue,items...)
+   a.state.Queue=append(a.state.Queue,items...);a.state.QueueVersion++
    if !a.busy{a.busy=true;a.state.Phase="QUEUED";go a.run()}
    reply(w,map[string]bool{"queued":true})
   case "/api/clear":
-   a.state.Queue=[]Track{};reply(w,map[string]bool{"cleared":true})
+   a.state.Queue=[]Track{};a.state.QueueVersion++;reply(w,map[string]bool{"cleared":true})
   case "/api/remove":
-   var req struct{Index int};if !decode(w,r,&req){return}
-   if req.Index<0||req.Index>=len(a.state.Queue){fail(w,409,"Queue changed");return}
-   a.state.Queue=append(a.state.Queue[:req.Index],a.state.Queue[req.Index+1:]...);reply(w,map[string]bool{"removed":true})
+   var req struct{Index int;ID string;Version *uint64};if !decode(w,r,&req){return}
+   if req.Version==nil||*req.Version!=a.state.QueueVersion||req.Index<0||req.Index>=len(a.state.Queue)||a.state.Queue[req.Index].ID!=req.ID{fail(w,409,"Queue changed");return}
+   a.state.Queue=append(a.state.Queue[:req.Index],a.state.Queue[req.Index+1:]...);a.state.QueueVersion++;reply(w,map[string]bool{"removed":true})
   default:http.NotFound(w,r)
   }
  }
@@ -210,7 +225,7 @@ func (a *App) run(){
  for {
   a.mu.Lock()
   if len(a.state.Queue)==0{a.busy=false;a.state.Current=nil;if a.state.Phase!="ERROR"{a.state.Phase="IDLE"};a.mu.Unlock();return}
-  t:=a.state.Queue[0];a.state.Queue=a.state.Queue[1:];a.state.Current=&t;a.state.Phase="STAGING";a.state.Verified=false;a.state.Hardware="";a.state.Message="";a.state.Started=time.Now().Format(time.RFC3339);cfg:=a.cfg
+  t:=a.state.Queue[0];a.state.Queue=a.state.Queue[1:];a.state.QueueVersion++;a.state.Current=&t;a.state.Phase="STAGING";a.state.Verified=false;a.state.Hardware="";a.state.Message="";a.state.Started=time.Now().Format(time.RFC3339);cfg:=a.cfg
   a.mu.Unlock()
   // Reject media replaced with symlink after scanning. Trusted read-only music mount expected.
   inf,e:=os.Lstat(t.path)
@@ -220,8 +235,8 @@ func (a *App) run(){
    cmd.Stdout=io.Discard;cmd.Stderr=cap;e=cmd.Run()
   }
   a.mu.Lock()
-  if e!=nil{a.state.Phase="ERROR";a.state.Message+="\n"+e.Error();a.state.Queue=[]Track{};a.state.Current=nil;a.busy=false;a.mu.Unlock();return}
-  a.state.Completed++;a.state.Current=nil;a.state.Phase="COMPLETED";a.mu.Unlock()
+  if e!=nil{a.state.Phase="ERROR";a.state.Message+="\n"+e.Error();a.state.Queue=[]Track{};a.state.QueueVersion++;a.state.Current=nil;a.busy=false;a.mu.Unlock();return}
+  a.state.Completed++;a.recordCompleted(t);a.state.Current=nil;a.state.Phase="COMPLETED";a.mu.Unlock()
  }
 }
 func main(){
@@ -240,6 +255,7 @@ func main(){
  abs,e:=filepath.Abs(*root);if e!=nil{log.Fatal(e)}
  a:=&App{root:abs,dir:*dir,player:*player,token:token,agentToken:agentToken,cfg:Config{Target:"root@10.77.0.2"},state:Status{Phase:"IDLE",Queue:[]Track{}},tracks:[]Track{}}
  if b,e:=os.ReadFile(filepath.Join(*dir,"config.json"));e==nil{if json.Unmarshal(b,&a.cfg)!=nil||!validTarget(a.cfg.Target)||(a.cfg.Device!=""&&!deviceRE.MatchString(a.cfg.Device)){a.cfg=Config{Target:"root@10.77.0.2"}}}
+ a.collection,e=loadCollection(*dir);if e!=nil{a.collection=emptyCollection();a.collectionError=e.Error();log.Printf("collection disabled: %v",e)}
  if t,e:=scan(abs);e==nil{a.tracks=t}else{a.state.Message=e.Error()}
  mux:=http.NewServeMux();mux.HandleFunc("/api/",a.api);mux.HandleFunc("/",func(w http.ResponseWriter,r *http.Request){if r.URL.Path!="/"||r.Method!="GET"{http.NotFound(w,r);return};w.Header().Set("Content-Type","text/html; charset=utf-8");w.Write(page)})
  fmt.Printf("mAOS UI %s; username maos; password file %s\n",*addr,tokenPath)
