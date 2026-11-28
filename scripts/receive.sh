@@ -21,11 +21,18 @@ trap 'exit 143' TERM
 trap 'exit 129' HUP
 wav=$lock/track.wav
 # Read at most the declared length + 1; reject truncation or trailing bytes.
-head -c "$((size+1))" > "$wav"
+timeout 120 head -c "$((size+1))" > "$wav"
 actual=$(wc -c < "$wav")
 [ "$actual" -eq "$size" ] || { echo "length mismatch" >&2; exit 1; }
 actual_hash=$(sha256sum < "$wav"); actual_hash=${actual_hash%% *}
 [ "$hash" = "$actual_hash" ] || { echo "hash mismatch" >&2; exit 1; }
 echo "verified WAV SHA256=$hash bytes=$size" >&2
-# No software mixer, no plughw. ALSA may negotiate rate; verify hw_params.
-aplay -D "$device" -t wav --disable-resample --disable-channels --disable-format --buffer-time=500000 --period-time=125000 "$wav"
+# Strict image requires the native engine; do not silently downgrade.
+if [ -x /usr/local/bin/maos-pcm ]; then
+  /usr/local/bin/maos-pcm "$device" "$wav"
+elif [ -e /etc/maos-strict-pcm ]; then
+  echo "strict PCM engine missing" >&2; exit 1
+else
+  echo "mAOS baseline ALSA playback starting (exact hardware negotiation not verified)" >&2
+  aplay -D "$device" -t wav --disable-resample --disable-channels --disable-format --fatal-errors --buffer-time=500000 --period-time=125000 "$wav"
+fi
