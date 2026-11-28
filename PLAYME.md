@@ -13,6 +13,27 @@ df -h /dev/shm
 
 Organize Artist/Album/Track.flac or .wav; local cover.jpg, folder.jpg, front.jpg, cover.png or folder.png are supported. Native FLAC tags and stream parameters override folder fallbacks when present. WAV tags and embedded artwork are not implemented. Rootfs is 256 MiB; do not copy your library there. NAS mounting is not an integrated feature yet.
 
+## Windows folder upload (no NAS)
+
+Use a dedicated writable ext4 USB SSD/HDD or separate ext4 data partition. Unlike the read-only playback mount example above, imports require read/write access. Do not reformat a disk containing music. Identify the actual existing data partition, then mount on A:
+
+```sh
+mkdir -p /mnt/music
+mount -t ext4 -o rw /dev/ACTUAL_DATA_PARTITION /mnt/music
+df -h /mnt/music
+```
+
+The import endpoint refuses the OS filesystem, read-only mounts and insufficient space (256 MiB free reserve). Atomic no-overwrite publication requires filesystem hard links; ext4 recommended. The stock 256 MiB image root is not music storage. Keep Box A on an isolated trusted LAN.
+
+1. In Edge or Chrome on Windows open http://BOX_A_IP:8080 and log in.
+2. Select Import music (or Library → Import folder), check destination and free space.
+3. Choose folder in the native picker. Select one entire album or artist tree. Optional artist prefix adds an artist directory when the selected root is an album.
+4. Select Upload. The browser sends individual files sequentially without a ZIP, transcoding or archive extraction. It displays file and batch progress. FLAC/WAV (up to 2 GiB each), JPG/JPEG/PNG/CUE/LOG/TXT (up to 10 MiB each) are accepted; other types and empty files skipped by the picker.
+5. Existing filenames are skipped without comparing contents; no overwrite. If cancelled or interrupted, completed files remain; select the same folder to retry. An incomplete file is not published under its final name. Process crashes may leave hidden temporary files, requiring manual cleanup with no upload active.
+6. The browser requests library rescan after completion or partial success. If playback or another operation blocks the scan, rescan manually when idle. Upload requests are rejected during active playback; there is no batch-level lock between files, nor byte-range resume. Upload cap is separate from the playback engine's 128 MiB decoded track limit.
+
+No cloud or NAS dependency. LAN transfer speed depends on Windows disk, network, Box A disk and fsync overhead; not benchmarked. This feature is currently source-only, and browser/end-to-end testing is pending.
+
 ## 2. Select output
 
 In Listening Room → Audio setup:
