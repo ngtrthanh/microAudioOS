@@ -1,0 +1,38 @@
+name: mAOS flash images
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/flash-images.yml'
+      - 'buildroot/**'
+      - 'scripts/**'
+      - 'tests/**'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        board: [pi4, pi5, cm4]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential bc bison flex cpio rsync file wget unzip python3 libncurses-dev libssl-dev xz-utils gawk device-tree-compiler
+      - name: Smoke tests
+        run: sh tests/smoke.sh
+      - name: Checkout pinned Buildroot release
+        run: git clone --depth 1 --branch 2026.08.2 https://github.com/buildroot/buildroot.git "$RUNNER_TEMP/buildroot"
+      - name: Build image
+        run: bash buildroot/build-image.sh ${{ matrix.board }} "$RUNNER_TEMP/buildroot" "$RUNNER_TEMP/maos-out"
+      - name: Publish flash artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mAOS-${{ matrix.board }}-arm64
+          path: ${{ runner.temp }}/maos-out/dist/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
