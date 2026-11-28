@@ -49,3 +49,34 @@ func TestScanSkipsHiddenAndOrdersByTags(t *testing.T){
  got:=[]string{};for _,v:=range tracks{got=append(got,v.Title)}
  if strings.Join(got,",")!="two,ten,disc2"{t.Fatalf("order or hidden files: %v",got)}
 }
+
+func TestProbeConfigurationWithoutDevice(t *testing.T){
+ a:=&App{dir:t.TempDir(),token:strings.Repeat("x",48)}
+ r:=httptest.NewRequest("POST","/api/config",strings.NewReader("{\"Target\":\"root@10.77.0.2\",\"Device\":\"\"}"))
+ r.SetBasicAuth("maos",a.token);r.Header.Set("X-MAOS","1")
+ w:=httptest.NewRecorder();a.auth(http.HandlerFunc(a.api)).ServeHTTP(w,r)
+ if w.Code!=200||a.cfg.Target!="root@10.77.0.2"||a.cfg.Device!=""{t.Fatalf("probe setup: %d %+v",w.Code,a.cfg)}
+ r=httptest.NewRequest("POST","/api/enqueue",strings.NewReader("{\"IDs\":[\"unused\"]}"))
+ w=httptest.NewRecorder();a.api(w,r)
+ if w.Code!=400{t.Fatalf("playback accepted without hardware device: %d",w.Code)}
+}
+func TestCaptureSplitDiagnostics(t *testing.T){
+ a:=&App{state:Status{Phase:"STAGING"}}
+ c:=&capture{a:a}
+ c.Write([]byte("verified WAV SHA"))
+ if a.state.Verified{t.Fatal("partial marker accepted")}
+ c.Write([]byte("256=abc bytes=64\nmAOS hardware PCM rate=44100"))
+ if !a.state.Verified||a.state.Phase!="OPENING DAC"||a.state.Hardware!=""{t.Fatalf("state: %+v",a.state)}
+ c.Write([]byte(" channels=2\npartial next line"))
+ if a.state.Phase!="PLAYBACK SESSION"||a.state.Hardware!="mAOS hardware PCM rate=44100 channels=2"{t.Fatalf("split line lost: %+v",a.state)}
+}
+func TestTaggedDiscsAcrossFolders(t *testing.T){
+ root:=t.TempDir()
+ for _,f:=range []struct{dir,disc,title string}{{"CD 10","10","ten"},{"CD 2","2","two"},{"CD 1","1","one"}}{
+  p:=filepath.Join(root,"Artist","Album",f.dir);if e:=os.MkdirAll(p,0700);e!=nil{t.Fatal(e)}
+  if e:=os.WriteFile(filepath.Join(p,"track.flac"),flacWithTags("ALBUM=Album","ALBUMARTIST=Artist","DISCNUMBER="+f.disc,"TRACKNUMBER=1","TITLE="+f.title),0600);e!=nil{t.Fatal(e)}
+ }
+ tracks,e:=scan(root);if e!=nil{t.Fatal(e)}
+ got:=[]string{};for _,v:=range tracks{got=append(got,v.Title)}
+ if strings.Join(got,",")!="one,two,ten"{t.Fatalf("cross-folder disc order: %v",got)}
+}
