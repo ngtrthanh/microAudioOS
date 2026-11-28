@@ -20,6 +20,7 @@ import (
  "path/filepath"
  "regexp"
  "sort"
+ "strconv"
  "strings"
  "sync"
  "time"
@@ -78,6 +79,8 @@ func scan(root string)([]Track,error){
  list:=[]Track{}
  err:=filepath.WalkDir(root,func(p string,d fs.DirEntry,e error)error{
   if e!=nil{return e}
+  // Hidden entries include macOS "._*" resource forks, which are not audio.
+  if p!=root&&strings.HasPrefix(d.Name(),"."){if d.IsDir(){return filepath.SkipDir};return nil}
   if d.IsDir() || d.Type()&os.ModeSymlink!=0 || !d.Type().IsRegular(){return nil}
   ext:=strings.ToLower(filepath.Ext(p)); if ext!=".wav" && ext!=".flac"{return nil}
   if len(list)>=30000{return errors.New("library exceeds 30000-track prototype limit")}
@@ -94,8 +97,21 @@ func scan(root string)([]Track,error){
   }
   list=append(list,t);return nil
  })
- sort.Slice(list,func(i,j int)bool{return list[i].path<list[j].path})
+ // Folder first, then disc and track tags, then filename.
+ sort.Slice(list,func(i,j int)bool{
+  x,y:=list[i],list[j]
+  if a,b:=filepath.Dir(x.path),filepath.Dir(y.path);a!=b{return a<b}
+  if a,b:=leadingNumber(x.DiscNumber),leadingNumber(y.DiscNumber);a!=b{return a<b}
+  if a,b:=leadingNumber(x.TrackNumber),leadingNumber(y.TrackNumber);a!=b{return a<b}
+  return x.path<y.path
+ })
  return list,err
+}
+// leadingNumber reads tags such as "3" or "3/12"; missing or invalid is 0.
+func leadingNumber(s string)int{
+ s,_,_=strings.Cut(s,"/")
+ n,e:=strconv.Atoi(strings.TrimSpace(s));if e!=nil||n<0{return 0}
+ return n
 }
 func (a *App) find(id string)(Track,bool){for _,t:=range a.tracks{if t.ID==id{return t,true}};return Track{},false}
 func reply(w http.ResponseWriter,v any){w.Header().Set("Content-Type","application/json");json.NewEncoder(w).Encode(v)}
