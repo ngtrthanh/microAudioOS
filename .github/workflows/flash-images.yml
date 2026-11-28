@@ -49,6 +49,10 @@ jobs:
         run: |
           cc -std=c11 -O2 -Wall -Wextra -Werror engine/pcm.c -lasound -o /tmp/maos-pcm
           python3 tests/test_pcm.py /tmp/maos-pcm
+      - name: PCM parser mutation tests under sanitizers
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer engine/fuzz_pcm.c -o /tmp/maos-fuzz
+          ASAN_OPTIONS=halt_on_error=1:log_path=/tmp/maos-asan UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 /tmp/maos-fuzz
       - name: Transport smoke tests
         run: sh tests/smoke.sh
   build:
