@@ -1,4 +1,6 @@
-# microAudioOS (mAOS)
+# μ Audio OS
+
+Repository: microAudioOS · Technical shorthand: mAOS
 
 **One box excellent. Two boxes optional.**
 
