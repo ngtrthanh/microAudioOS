@@ -14,7 +14,7 @@ else
 fi
  trap 'rm -rf -- "$work"' EXIT
 case "$source" in
-  *.[Ff][Ll][Aa][Cc]) flac -d -s -o "$work/track.wav" -- "$source"; wav=$work/track.wav ;;
+  *.[Ff][Ll][Aa][Cc]) (ulimit -f 131072; flac -d -s -o "$work/track.wav" -- "$source"); wav=$work/track.wav ;;
   *.[Ww][Aa][Vv]) wav=$source ;;
   *) echo "only WAV and FLAC in v0.1" >&2; exit 2 ;;
 esac
