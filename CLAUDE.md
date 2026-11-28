@@ -25,6 +25,10 @@ Review the complete repository as an independent principal embedded Linux/audio 
 | P1 | Intelligence | Baseline first, repeatable measurements; pre-approved profiles between tracks only. Thermal/security limits preserved. No proxy-only sound-quality score. |
 | P2 | Roon alternative | Native UPnP, MusicBrainz, streaming providers through authorized interfaces, DSD/DoP only with real capability tests; defer until P0/P1 gates. |
 
+## Music import (new review scope)
+
+Review ui/import.go, ui/import_test.go and the Import music view. Test Windows Edge/Chrome directory selection, large files, Unicode, interrupted/cancelled requests, duplicate no-overwrite, free-space reserve, same-filesystem rejection, symlink and nested-mount containment, hard-link support, deadlines, concurrent playback/scan, and crash cleanup. Verify raw body uploads do not buffer entire files in RAM; review untrusted media and artwork handling. Current batch uses sequential requests with per-file exclusion, no transactional album commit and no byte-range resume. Use isolated LAN only.
+
 ## Known source-level concerns to challenge
 
 - Native parser/ALSA integration is recent; previous commentary described parser test passes, but no durable logs are available in the repository handoff. Independently reproduce before recording PASS.
