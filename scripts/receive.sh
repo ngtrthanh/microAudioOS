@@ -6,7 +6,7 @@ umask 077
 device=$1; size=$2; hash=$3
 case "$device" in hw:*) ;; *) exit 2;; esac
 case "$device" in *[!a-zA-Z0-9_:,=.-]*) exit 2;; esac
-case "$size" in ''|*[!0-9]*) exit 2;; esac
+case "$size" in ''|0*|*[!0-9]*) exit 2;; esac
 [ "${#size}" -le 9 ] && [ "$size" -gt 44 ] && [ "$size" -le 134217728 ] || exit 2
 case "$hash" in *[!a-f0-9]*) exit 2;; esac
 [ "${#hash}" -eq 64 ] || exit 2
