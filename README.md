@@ -45,6 +45,10 @@ These are alternative routes, not simultaneous connections to the same DAC. Nati
 
 All profiles target ARM64; actual carrier, USB host configuration, firmware, RAM size and storage must be verified on each unit. Gold Note DS-10 EVO is the reference, not a hardcoded ALSA card name.
 
+## Import music directly from Windows
+
+Open Listening Room → Import music (or Library → Import folder). Select an entire album/artist folder; upload to a writable separate music disk or data partition mounted at /mnt/music. No NAS or Windows client install required. Relative paths and supported artwork/sidecars are retained; existing files are skipped; completed files survive cancellation. See PLAYME.md. Upload feature is implemented in source, not yet hardware-qualified.
+
 ## Implemented in source
 
 - Go HTTP server with embedded HTML/CSS/JS, album grid, local cover files, search, queue, FLAC tags and STREAMINFO, six original skins, focus and quiet display modes.
