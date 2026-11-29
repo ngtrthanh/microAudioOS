@@ -1,5 +1,7 @@
 # μ Audio OS
 
+> ⭐ **Star & Fork** if you want this to exist. Experimental: not yet qualified on hardware. Bring [hardware reports](https://github.com/ngtrthanh/microAudioOS/issues/10), [AI tokens or code](CONTRIBUTING.md). License: [MIT-0](LICENSE).
+
 Repository: microAudioOS · Technical shorthand: mAOS
 
 **One box excellent. Two boxes optional.**
