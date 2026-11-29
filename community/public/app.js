@@ -37,4 +37,8 @@ async function loadInbox(more=false){const q=new URLSearchParams({status:$("filt
 $("exportAI").onclick=()=>run(async()=>{const j=await api("admin/export",undefined,true);$("packet").value=JSON.stringify(j,null,2);$("packet").hidden=false;$("packet").focus()});
 let loadedTracks=false;
 async function loadTracks(){if(loadedTracks)return;const r=await fetch("/audio/manifest.json");if(!r.ok)throw Error("Chưa có bộ file mẫu.");const j=await r.json();$("trackList").replaceChildren();for(const t of j.tracks){const n=el("div",undefined,"track");const name=el("div");name.append(el("strong",t.title),el("div",t.format+" · "+t.seconds+" s","meta"));const link=el("a","Tải WAV");link.href=t.path;link.download="";const play=btn("Chọn",()=>{$("player").pause();$("player").src=t.path;$("trackName").textContent=t.title;$("trackInfo").textContent=t.description+" · SHA-256: "+t.sha256});n.append(name,play,link);$("trackList").append(n)}loadedTracks=true}
-run(()=>loadTopics());
+const skins=new Set(["graphite","onyx","silver","midnight","studio","vintage"]);
+function setSkin(name){if(!skins.has(name))name="graphite";document.documentElement.dataset.skin=name;$("skin").value=name;try{localStorage.setItem("maos-skin",name)}catch{}}
+let savedSkin="graphite";try{savedSkin=localStorage.getItem("maos-skin")||"graphite"}catch{}
+setSkin(savedSkin);$("skin").onchange=()=>setSkin($("skin").value);
+run(()=>{show("home");return loadTopics()});
