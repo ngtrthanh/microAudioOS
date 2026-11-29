@@ -1,0 +1,17 @@
+{
+  "name": "mu-audio-lab",
+  "compatibility_date": "2026-11-29",
+  "pages_build_output_dir": "./public",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mu-audio-lab",
+      "database_id": "REPLACE_WITH_D1_UUID",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "TURNSTILE_SITE_KEY": "REPLACE_WITH_PUBLIC_SITE_KEY",
+    "PUBLIC_ORIGIN": "https://audio.hpradar.com"
+  }
+}

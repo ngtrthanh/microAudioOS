@@ -1,0 +1,20 @@
+name: Audio Lab community checks
+on:
+  pull_request:
+    paths: ['community/**', '.github/workflows/community-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  community:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: community
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --check public/app.js
+      - run: npm test
