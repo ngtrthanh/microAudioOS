@@ -1,0 +1,156 @@
+{
+  "suite": "AGY Gate 0B Source & Mathematical Verification",
+  "python_version": "3.13.1",
+  "source_invariants": {
+    "pcm_c_hardcodes_stereo_only": true,
+    "pcm_c_closes_alsa_every_track": true,
+    "pcm_c_lacks_signal_handler": true,
+    "main_go_wipes_entire_queue_on_single_track_error": true,
+    "build_image_mounts_default_50pct_tmpfs": true,
+    "play_sh_runs_per_track_ssh": true
+  },
+  "memory_budget_analysis": {
+    "reference_25min_24_96_wav_mib": 823.97,
+    "board_scenarios": [
+      {
+        "board": "CM4 1 GiB (Box A default config_cm4io_64bit.txt)",
+        "physical_ram_mib": 1024,
+        "gpu_carveout_mib": 100,
+        "kernel_reserved_est_mib": 36,
+        "visible_ram_kib": 909312,
+        "default_dev_shm_kib": 454656,
+        "local_flac_max_wav_mib": 158.0,
+        "remote_b_max_wav_mib": 316.0,
+        "max_duration_24_96_min": 4.79,
+        "max_duration_24_192_min": 2.4,
+        "max_duration_32_384_sec": 53.9,
+        "can_play_25min_24_96_local": false
+      },
+      {
+        "board": "CM4 2 GiB (Box A)",
+        "physical_ram_mib": 2048,
+        "gpu_carveout_mib": 76,
+        "kernel_reserved_est_mib": 44,
+        "visible_ram_kib": 1974272,
+        "default_dev_shm_kib": 987136,
+        "local_flac_max_wav_mib": 418.0,
+        "remote_b_max_wav_mib": 836.0,
+        "max_duration_24_96_min": 12.68,
+        "max_duration_24_192_min": 6.34,
+        "max_duration_32_384_sec": 142.7,
+        "can_play_25min_24_96_local": false
+      },
+      {
+        "board": "CM4/Pi4 4 GiB",
+        "physical_ram_mib": 4096,
+        "gpu_carveout_mib": 76,
+        "kernel_reserved_est_mib": 56,
+        "visible_ram_kib": 4059136,
+        "default_dev_shm_kib": 2029568,
+        "local_flac_max_wav_mib": 927.0,
+        "remote_b_max_wav_mib": 1854.0,
+        "max_duration_24_96_min": 28.13,
+        "max_duration_24_192_min": 14.06,
+        "max_duration_32_384_sec": 316.4,
+        "can_play_25min_24_96_local": true
+      },
+      {
+        "board": "Pi4/Pi5 8 GiB",
+        "physical_ram_mib": 8192,
+        "gpu_carveout_mib": 76,
+        "kernel_reserved_est_mib": 72,
+        "visible_ram_kib": 8237056,
+        "default_dev_shm_kib": 4118528,
+        "local_flac_max_wav_mib": 1947.0,
+        "remote_b_max_wav_mib": 2048.0,
+        "max_duration_24_96_min": 59.07,
+        "max_duration_24_192_min": 29.54,
+        "max_duration_32_384_sec": 664.6,
+        "can_play_25min_24_96_local": true
+      }
+    ],
+    "local_mode_double_copy_boundary_bug": {
+      "initial_shm_free_kib": 399360,
+      "play_sh_limit_bytes": 137363456,
+      "wav_size_bytes": 137363456,
+      "play_sh_allows_decode": true,
+      "shm_free_after_decode_kib": 265212,
+      "receive_sh_limit_bytes": 137359360,
+      "receive_sh_accepts_staged_wav": false,
+      "defect_confirmed": true
+    }
+  },
+  "pcm_parser_edge_cases": [
+    {
+      "case": "Mono 24/96 FLAC->WAV (1ch historical jazz/classical master)",
+      "accepted_by_maos_pcm": false,
+      "parser_response": "unsupported or inconsistent PCM parameters"
+    },
+    {
+      "case": "Stereo 24/96 WAVEFORMATEXTENSIBLE mask=0x600",
+      "accepted_by_maos_pcm": false,
+      "parser_response": "unsupported stereo channel map"
+    },
+    {
+      "case": "Stereo 24-in-32 with nonzero LSB dither/flag byte",
+      "accepted_by_maos_pcm": false,
+      "parser_response": "nonzero padding in 24-in-32 PCM"
+    },
+    {
+      "case": "FFmpeg 18-byte fmt chunk (cbSize=0) 24/96 stereo",
+      "accepted_by_maos_pcm": true,
+      "parser_response": "OK rate=96000 ch=2 bits=24 valid=24"
+    }
+  ],
+  "usb_alsa_buffer_clamping": [
+    {
+      "rate_hz": 44100,
+      "s32_le_stereo_bytes_per_sec": 352800,
+      "max_1mib_ring_buffer_us": 2972154,
+      "balanced_500ms_honored": true,
+      "quiet_pinned_1000ms_honored": true
+    },
+    {
+      "rate_hz": 96000,
+      "s32_le_stereo_bytes_per_sec": 768000,
+      "max_1mib_ring_buffer_us": 1365333,
+      "balanced_500ms_honored": true,
+      "quiet_pinned_1000ms_honored": true
+    },
+    {
+      "rate_hz": 192000,
+      "s32_le_stereo_bytes_per_sec": 1536000,
+      "max_1mib_ring_buffer_us": 682666,
+      "balanced_500ms_honored": true,
+      "quiet_pinned_1000ms_honored": false
+    },
+    {
+      "rate_hz": 384000,
+      "s32_le_stereo_bytes_per_sec": 3072000,
+      "max_1mib_ring_buffer_us": 341333,
+      "balanced_500ms_honored": false,
+      "quiet_pinned_1000ms_honored": false
+    }
+  ],
+  "flac_vorbis_multi_tag_audit": {
+    "ui_flac_go_first_tag_wins_pattern_present": true,
+    "input_vorbis_comments": [
+      "TITLE=Symphony No. 5 in C-sharp minor: I. Trauermarsch",
+      "COMPOSER=Gustav Mahler",
+      "ARTIST=Wiener Philharmoniker",
+      "ARTIST=Leonard Bernstein",
+      "GENRE=Classical",
+      "GENRE=Symphony"
+    ],
+    "retained_by_maos": {
+      "TITLE": "Symphony No. 5 in C-sharp minor: I. Trauermarsch",
+      "COMPOSER": "Gustav Mahler",
+      "ARTIST": "Wiener Philharmoniker",
+      "GENRE": "Classical"
+    },
+    "dropped_values": [
+      "ARTIST=Leonard Bernstein",
+      "GENRE=Symphony"
+    ]
+  }
+}
