@@ -45,5 +45,16 @@ class BridgeTest(unittest.TestCase):
             t.join()
             http.server_close()
 
+class ProtocolTest(unittest.IsolatedAsyncioTestCase):
+    async def test_discovery_and_call(self):
+        from mcp import Client
+        with patch.object(server, "fetch", return_value={"phase": "IDLE"}):
+            async with Client(server.mcp) as client:
+                names = {tool.name for tool in (await client.list_tools()).tools}
+                self.assertEqual(names, {"get_health", "get_playback", "search_library"})
+                result = await client.call_tool("get_health", {})
+                self.assertFalse(result.is_error)
+                self.assertIn("IDLE", str(result.content))
+
 if __name__ == "__main__":
     unittest.main()
