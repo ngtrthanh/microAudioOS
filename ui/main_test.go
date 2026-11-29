@@ -16,7 +16,7 @@ func TestScan(t *testing.T){
  if tracks[0].Artist!="Artist"||tracks[0].Album!="Album"||!tracks[0].Cover||tracks[0].ID==tracks[1].ID{t.Fatalf("metadata: %+v",tracks)}
 }
 func TestAuthenticationAndConfig(t *testing.T){
- a:=&App{dir:t.TempDir(),token:strings.Repeat("x",48),state:Status{Queue:[]Track{}}}
+ a:=&App{dir:t.TempDir(),login:testLogin(),state:Status{Queue:[]Track{}}}
  h:=a.auth(http.HandlerFunc(a.api))
  for _,tc:=range []struct{auth,header bool; body string; want int}{
  {false,false,"{}",401},
@@ -24,7 +24,7 @@ func TestAuthenticationAndConfig(t *testing.T){
  {true,true,"{\"Target\":\"-bad\",\"Device\":\"hw:0\"}",400},
  {true,true,"{\"Target\":\"root@192.168.1.10\",\"Device\":\"hw:CARD=DAC,DEV=0\"}",200},
  }{
-  r:=httptest.NewRequest("POST","/api/config",strings.NewReader(tc.body));if tc.auth{r.SetBasicAuth("maos",a.token)};if tc.header{r.Header.Set("X-MAOS","1")}
+  r:=httptest.NewRequest("POST","/api/config",strings.NewReader(tc.body));r.Host="10.0.0.1:8080";if tc.auth{r.SetBasicAuth("maos",a.login.Password)};if tc.header{r.Header.Set("X-MAOS","1")}
   w:=httptest.NewRecorder();h.ServeHTTP(w,r);if w.Code!=tc.want{t.Fatalf("status %d want %d",w.Code,tc.want)}
  }
  if a.cfg.Target!="root@192.168.1.10"{t.Fatal("config not persisted")}
@@ -51,9 +51,9 @@ func TestScanSkipsHiddenAndOrdersByTags(t *testing.T){
 }
 
 func TestProbeConfigurationWithoutDevice(t *testing.T){
- a:=&App{dir:t.TempDir(),token:strings.Repeat("x",48)}
+ a:=&App{dir:t.TempDir(),login:testLogin()}
  r:=httptest.NewRequest("POST","/api/config",strings.NewReader("{\"Target\":\"root@10.77.0.2\",\"Device\":\"\"}"))
- r.SetBasicAuth("maos",a.token);r.Header.Set("X-MAOS","1")
+ r.Host="10.0.0.1:8080";r.SetBasicAuth("maos",a.login.Password);r.Header.Set("X-MAOS","1")
  w:=httptest.NewRecorder();a.auth(http.HandlerFunc(a.api)).ServeHTTP(w,r)
  if w.Code!=200||a.cfg.Target!="root@10.77.0.2"||a.cfg.Device!=""{t.Fatalf("probe setup: %d %+v",w.Code,a.cfg)}
  r=httptest.NewRequest("POST","/api/enqueue",strings.NewReader("{\"IDs\":[\"unused\"]}"))

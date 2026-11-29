@@ -2,9 +2,7 @@ package main
 
 import (
  "context"
- "crypto/rand"
  "crypto/sha256"
- "crypto/subtle"
  _ "embed"
  "encoding/hex"
  "encoding/json"
@@ -68,7 +66,9 @@ type Status struct {
 }
 type App struct {
  mu sync.Mutex
- root, dir, player, token, agentToken string
+ root, dir, player, agentToken string
+ loginMu sync.Mutex
+ login Login
  tracks []Track
  cfg Config
  state Status
@@ -128,16 +128,6 @@ func decode(w http.ResponseWriter,r *http.Request,v any)bool{
  r.Body=http.MaxBytesReader(w,r.Body,1<<20)
  if e:=json.NewDecoder(r.Body).Decode(v);e!=nil{fail(w,400,"invalid JSON");return false};return true
 }
-func (a *App) auth(h http.Handler)http.Handler{return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
- w.Header().Set("Cache-Control","no-store")
- w.Header().Set("X-Content-Type-Options","nosniff")
- w.Header().Set("X-Frame-Options","DENY")
- w.Header().Set("Content-Security-Policy","default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
- u,p,ok:=r.BasicAuth()
- if !ok||u!="maos"||subtle.ConstantTimeCompare([]byte(p),[]byte(a.token))!=1{w.Header().Set("WWW-Authenticate", "Basic realm=\"mAOS\"");http.Error(w,"Login required",401);return}
- if r.Method!="GET" && r.Method!="HEAD" && (r.Method!="POST"||r.Header.Get("X-MAOS")!="1"){http.Error(w,"Invalid request",403);return}
- h.ServeHTTP(w,r)
-})}
 func (a *App) api(w http.ResponseWriter,r *http.Request){
  if strings.HasPrefix(r.URL.Path,"/api/import/"){a.importAPI(w,r);return}
  a.mu.Lock();defer a.mu.Unlock()
@@ -254,15 +244,13 @@ func main(){
  if e:=os.MkdirAll(*dir,0700);e!=nil{log.Fatal(e)}
  if *initAgent{if e:=initAgentToken(*dir);e!=nil{log.Fatal(e)};fmt.Println("Agent token created; restart UI to enable.");return}
  agentToken,e:=readAgentToken(*dir);if e!=nil{log.Fatal(e)}
- tokenPath:=filepath.Join(*dir,"token");b,e:=os.ReadFile(tokenPath)
- if os.IsNotExist(e){x:=make([]byte,24);if _,e=rand.Read(x);e!=nil{log.Fatal(e)};b=[]byte(hex.EncodeToString(x));if e=os.WriteFile(tokenPath,b,0600);e!=nil{log.Fatal(e)}}else if e!=nil{log.Fatal(e)}
- token:=strings.TrimSpace(string(b));if len(token)<32{log.Fatal("invalid token")}
+ login,e:=loadLogin(*dir);if e!=nil{log.Fatal(e)}
  abs,e:=filepath.Abs(*root);if e!=nil{log.Fatal(e)}
- a:=&App{root:abs,dir:*dir,player:*player,token:token,agentToken:agentToken,cfg:Config{Target:"root@10.77.0.2"},state:Status{Phase:"IDLE",Queue:[]Track{}},tracks:[]Track{}}
+ a:=&App{root:abs,dir:*dir,player:*player,login:login,agentToken:agentToken,cfg:Config{Target:"root@10.77.0.2"},state:Status{Phase:"IDLE",Queue:[]Track{}},tracks:[]Track{}}
  if b,e:=os.ReadFile(filepath.Join(*dir,"config.json"));e==nil{if json.Unmarshal(b,&a.cfg)!=nil||!validTarget(a.cfg.Target)||!validProfile(a.cfg.Profile)||(a.cfg.Device!=""&&!deviceRE.MatchString(a.cfg.Device)){a.cfg=Config{Target:"root@10.77.0.2"}}}
  a.collection,e=loadCollection(*dir);if e!=nil{a.collection=emptyCollection();a.collectionError=e.Error();log.Printf("collection disabled: %v",e)}
  if t,e:=scan(abs);e==nil{a.tracks=t}else{a.state.Message=e.Error()}
  mux:=http.NewServeMux();mux.HandleFunc("/api/",a.api);mux.HandleFunc("/",func(w http.ResponseWriter,r *http.Request){if r.URL.Path!="/"||r.Method!="GET"{http.NotFound(w,r);return};w.Header().Set("Content-Type","text/html; charset=utf-8");w.Write(page)})
- fmt.Printf("mAOS UI %s; username maos; password file %s\n",*addr,tokenPath)
+ fmt.Printf("mAOS UI %s; first visitor chooses the login option\n",*addr)
  log.Fatal((&http.Server{Addr:*addr,Handler:http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){if strings.HasPrefix(r.URL.Path,"/api/agent/"){a.agentAPI(w,r);return};a.auth(mux).ServeHTTP(w,r)}),ReadHeaderTimeout:5*time.Second,ReadTimeout:15*time.Second,WriteTimeout:60*time.Second,IdleTimeout:60*time.Second,MaxHeaderBytes:16384}).ListenAndServe())
 }
