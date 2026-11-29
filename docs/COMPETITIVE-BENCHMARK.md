@@ -59,11 +59,11 @@ Five specific features: R = OS root can run from RAM; C = playback-content RAM/S
 | Reference | R | C | E | P | L | Confirmed/5 |
 |---|---|---|---|---|---|---|
 | Euphony | 1 | 1 | ? | 1 | ? | >=3 |
-| GentooPlayer | 1 | 1 | ? | 1 | ? | >=3 |
+| GentooPlayer | 1 | 1 | ? | ? | ? | >=2 |
 | AudioLinux | 1 | ? | 1 | 1 | ? | >=3 |
 | Snakeoil | ? | 1 | ? | 1 | ? | >=2 |
-| Volumio | ? | ? | ? | ? | 1 | >=1 |
-| Daphile | ? | 1 | 1 | ? | ? | >=2 |
+| Volumio | ? | ? | ? | ? | ? | 0 confirmed in this subset |
+| Daphile | ? | 1 | ? | ? | ? | >=1 |
 | piCorePlayer + LMS | 1 | ? | 1 | ? | ? | >=2 |
 | Aurender | ? | 1 | ? | ? | ? | >=1 |
 | Melco / DELA | ? | ? | ? | ? | 1 | >=1 |
@@ -90,7 +90,7 @@ PR5 at d019613, tested merge ref 455bc5f in CI 46204592163: Go vet/race, native 
 | deployment | 1 | 5 | no verified complete image |
 | diagnostics/agent | 3 | 5 | SDK and API tests; no live device metrics |
 | security | 2 | 5 | auth/isolation tests; prototype root and plaintext HTTP |
-| total | | 100 | 41/100 |
+| total | | 100 | 42/100 |
 
 This conservative rubric intentionally resets earlier subjective scores; not comparable to the prior 6.4/10 engineering opinion. It cannot award target-level points on host evidence alone. Reviewer may adjust ratings only with logged evidence and rationale.
 
