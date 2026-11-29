@@ -8,7 +8,7 @@ permissions:
   actions: read
   contents: write
 concurrency:
-  group: publish-flash-a611f38
+  group: publish-flash-6e86439
   cancel-in-progress: false
 jobs:
   publish:
@@ -18,9 +18,9 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      SOURCE: a611f38d869c948990b530cdcbf76241ce1f7090
-      RUN_ID: '46209673959'
-      TAG: flash-2026.11.29-rc1
+      SOURCE: 6e86439b93e8a71a03a8d8415e650fa24690729e
+      RUN_ID: '46225338607'
+      TAG: flash-2026.11.29-rc2
     steps:
       - name: Validate original successful build
         run: |
@@ -52,9 +52,9 @@ jobs:
             printf 'commit=%s\nboard=%s\nrole=%s\n' "$SOURCE" "$board" "$role" | cmp - "dist/$name.buildinfo"
             (cd dist; grep -Eq "^[a-f0-9]{64}  $name\\.img\\.xz$" "$name.img.xz.sha256"; sha256sum --strict -c "$name.img.xz.sha256"; xz -t "$name.img.xz")
           done <<'ASSETS'
-          cm4 A 15291220400 5333e8f661915950d7191052f26b0b28114f8efaacca279dfda050df47afee56
-          pi4 B 15290682335 4866f48156885225b82137c09172df1c383371f2ffe1871efe4f0fc546ad59c9
-          pi5 B 15290382603 a40309c19fa8fe5c5630e8597f2f9060adc164efe22ed510d8229db16ea1ff95
+          cm4 A 15296538340 f73ce38c98545aaf866f4c231ba24843ce95720af8207a01104a2c90ae2d0ac1
+          pi4 B 15296507085 6b1c24d3bd86e1ef686ba066804c4900cfd16bc2a8319ac7d2f56970be5c51b0
+          pi5 B 15297537925 33ea8fa6e4730c617676d10c864d192d6d9f159564adc70b7c8d4e499f01a3b1
           ASSETS
           (cd dist; sha256sum *.img.xz > SHA256SUMS)
       - name: Publish immutable revision as experimental prerelease
@@ -66,15 +66,16 @@ jobs:
           fi
           cat > /tmp/notes.md <<'NOTES'
           ## Experimental flash candidate — 29 November 2026
-          Full image build passed on CI run [46209673959](https://github.com/ngtrthanh/microAudioOS/actions/runs/46209673959). Source commit a611f38d869c948990b530cdcbf76241ce1f7090. Original artifact ZIP digests, per-image SHA256, buildinfo and XZ integrity are checked by this publishing workflow.
+          Full image build passed on CI run [46225338607](https://github.com/ngtrthanh/microAudioOS/actions/runs/46225338607). Source commit 6e86439b93e8a71a03a8d8415e650fa24690729e. Original artifact ZIP digests, per-image SHA256, buildinfo and XZ integrity are checked by this publishing workflow.
           
+          - New since RC1: on first visit to http://BOX-A-IP:8080 choose one sign-in: generated strong password (user maos, save it in the browser), PIN 0000, or no login. To reset, create an empty file named maos-reset-login on the boot partition of Box A and reboot. PIN 0000 and no login let anyone on your LAN control the box.
           - CM4: Box A server. Pi4/Pi5: Box B endpoint. Use the same candidate revision for both.
-          - Flash only spare media using Raspberry Pi Imager (CM4 eMMC requires rpiboot). Follow [FLASHME](https://github.com/ngtrthanh/microAudioOS/blob/a611f38d869c948990b530cdcbf76241ce1f7090/FLASHME.md) and [PLAYME](https://github.com/ngtrthanh/microAudioOS/blob/a611f38d869c948990b530cdcbf76241ce1f7090/PLAYME.md).
+          - Flash only spare media using Raspberry Pi Imager (CM4 eMMC requires rpiboot). Follow [FLASHME](https://github.com/ngtrthanh/microAudioOS/blob/6e86439b93e8a71a03a8d8415e650fa24690729e/FLASHME.md) and [PLAYME](https://github.com/ngtrthanh/microAudioOS/blob/6e86439b93e8a71a03a8d8415e650fa24690729e/PLAYME.md).
           - Full build and host CI passed; boot, DAC, physical network and sound quality have NOT been qualified. Lab LAN only; no Internet exposure.
           - Project source MIT-0. Included Linux/Buildroot and third-party packages retain their respective licenses. Exact project build recipe and configuration are linked/attached; Buildroot 2026.08.2: https://github.com/buildroot/buildroot/tree/2026.08.2 . Full corresponding-source and third-party license bundle review remains open; no license-compliance certification implied.
           - This is a prerelease, not a stable release. Report issues with board, revision and logs, removing secrets.
           NOTES
-          gh release create "$TAG" --repo "$GH_REPO" --target "$SOURCE" --title "μ Audio OS — Flash Candidate 2026.11.29 RC1" --notes-file /tmp/notes.md --prerelease --draft dist/*
+          gh release create "$TAG" --repo "$GH_REPO" --target "$SOURCE" --title "μ Audio OS — Flash Candidate 2026.11.29 RC2" --notes-file /tmp/notes.md --prerelease --draft dist/*
           gh release view "$TAG" --repo "$GH_REPO" --json assets,isDraft,isPrerelease | jq -e '.isDraft and .isPrerelease and (.assets|length)==13'
           gh release edit "$TAG" --repo "$GH_REPO" --draft=false --prerelease --latest=false
           gh release view "$TAG" --repo "$GH_REPO" --json url,tagName,isDraft,isPrerelease,assets
