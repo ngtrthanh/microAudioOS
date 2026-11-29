@@ -10,16 +10,15 @@ Only use successful, verified artifacts from [BUILDME.md](BUILDME.md). This guid
 
 ## 2. Verify and flash
 
-Extract the Actions artifact ZIP. From the extracted directory:
+Download `mAOS-BOARD-arm64` (the image) and, to verify it, `mAOS-BOARD-meta` (checksums and buildinfo). Extract each ZIP into the same directory. Then:
 
 ```sh
-sha256sum -c mAOS-A-cm4-arm64.img.xz.sha256
-xz -t mAOS-A-cm4-arm64.img.xz
+sha256sum -c mAOS-A-cm5-arm64.img.sha256
 ```
 
-Substitute the exact filename for the Pi image. On Windows use Get-FileHash -Algorithm SHA256 FILE.img.xz and compare to the supplied .sha256. Record the buildinfo commit for both boxes.
+Substitute the exact filename for your board (CM4: mAOS-A-cm4; Pi: mAOS-B-pi4 or mAOS-B-pi5). On Windows use `Get-FileHash -Algorithm SHA256 FILE.img` and compare with the .sha256 file. Record the buildinfo commit for both boxes. Published releases and local builds provide .img.xz instead; verify those with the .img.xz.sha256 file and `xz -t`.
 
-Use [Raspberry Pi Imager](https://www.raspberrypi.com/software/) → Choose OS → Use custom → select matching .img.xz (decompress first if the installed imager does not accept it). Select a spare target by capacity and device identity. **Flashing erases that target.** Back up existing media. Do not use automatic OS customization expecting it to configure Buildroot.
+Use [Raspberry Pi Imager](https://www.raspberrypi.com/software/) → Choose OS → Use custom → select the matching .img (or a release .img.xz; decompress first if the installed imager does not accept it). Do not select a ZIP that holds several files: Imager copies them onto the card instead of writing the image. Select a spare target by capacity and device identity. **Flashing erases that target.** Back up existing media. Do not use automatic OS customization expecting it to configure Buildroot.
 
 For CM4 eMMC consult [official Compute Module documentation](https://www.raspberrypi.com/documentation/computers/compute-module.html) and carrier vendor instructions: power down, set boot-mode jumper, attach USB device-mode programming port, run rpiboot on the programming host, identify the newly exposed eMMC disk, flash, eject, power down and restore normal boot mode. Do not confuse programming port with USB host port. No generic destructive dd command is provided.
 

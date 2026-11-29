@@ -6,7 +6,7 @@ This is the canonical build guide for the development branch. A successful build
 
 Open [Actions → mAOS flash images](https://github.com/ngtrthanh/microAudioOS/actions). Select the workflow and Run workflow on main, if Actions is enabled. The workflow tests before building Pi4, Pi5 and CM4 in parallel. Pushes to engine/, ui/, scripts/, tests/ and buildroot/ also trigger builds. New runs may cancel earlier ones on the same ref. Use the run's commit SHA; don't mix artifacts from different revisions.
 
-Successful artifacts: mAOS-pi4-arm64, mAOS-pi5-arm64, mAOS-cm4-arm64. Download and extract the outer GitHub artifact ZIP; the resulting .img.xz remains compressed for flashing. Each includes checksum, Buildroot config and buildinfo. Retention currently 14 days. Missing artifact means no downloadable image has been established.
+Successful artifacts per board (pi4, pi5, cm4, cm5): mAOS-BOARD-arm64 is a ZIP holding exactly one raw .img — extract it and flash the .img (Raspberry Pi Imager can also take that single-file ZIP). mAOS-BOARD-meta holds the .img.xz, checksums for both forms, Buildroot config and buildinfo; do not select this multi-file ZIP in Imager. Retention currently 14 days. Missing artifact means no downloadable image has been established.
 
 ## 2. Local host requirements
 
