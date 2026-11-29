@@ -47,14 +47,19 @@ Open Listening Room → Import music (or Library → Import folder). Select an e
 ## Implemented in source
 
 - Go HTTP server with embedded HTML/CSS/JS, album grid, local cover files, search, queue, FLAC tags and STREAMINFO, six original skins, focus and quiet display modes.
+- Persistent favorites and bounded completed-session history; writes occur between tracks. Queue removal validates revision and track identity.
 - Direct USB on A or separated A-to-B playback; persistent endpoint configuration, explicit idle probe, signal-path graphics and session logs.
 - FLAC decoding on A; WAV staging in tmpfs on the playback node; byte-count and SHA-256 checks; no intentional audio payload streaming during the current track.
 - Native C PCM player: bounded RIFF/WAVE parser, stereo integer PCM 16/24/32-bit, supported 24-in-32 extensible PCM, exact ALSA rate/channel selection, lossless widening to S32_LE where necessary, failure on ALSA write errors. This is source-level behavior pending compilation and hardware verification.
 - Buildroot image assembly and CI test gates; no cloud dependency or frontend framework. The current kernel uses board defaults plus audio configuration, not a fully stripped or real-time-qualified kernel.
 
+## Agent integration (opt-in)
+
+Read-only diagnostics and music search through an MCP stdio bridge running on a separate workstation. No extra audio endpoint service. Independent credential, explicit local enable/revoke, no shell or playback mutation. See [AGENT-MCP.md](docs/AGENT-MCP.md).
+
 ## Explicitly not complete
 
-Instant stop/pause/seek; gapless; durable queue, favorites/history; indexed SQLite library; embedded artwork; managed NAS setup; UPnP integration; streaming subscriptions; DSD/DoP; actual adaptive audio profiles; secure production provisioning, updates and recovery. Root services and HTTP Basic authentication on trusted isolated LAN are prototype choices. No automatic sound-quality score.
+Instant stop/pause/seek; gapless; durable queue; indexed SQLite library; embedded artwork; managed NAS setup; UPnP integration; streaming subscriptions; DSD/DoP; actual adaptive audio profiles; secure production provisioning, updates and recovery. Root services and HTTP Basic authentication on trusted isolated LAN are prototype choices. No automatic sound-quality score.
 
 ## Engineering invariants
 
