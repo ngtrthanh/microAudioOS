@@ -2,8 +2,9 @@
 # Box B. Invoked over SSH; no listener or remote shell input interpolation here.
 set -eu
 umask 077
-[ "$#" -eq 3 ] || exit 2
-device=$1; size=$2; hash=$3
+{ [ "$#" -eq 3 ] || [ "$#" -eq 4 ]; } || exit 2
+device=$1; size=$2; hash=$3; profile=${4:-balanced}
+case "$profile" in balanced|quiet|pinned) ;; *) echo "invalid profile" >&2; exit 2;; esac
 case "$device" in hw:*) ;; *) exit 2;; esac
 case "$device" in *[!a-zA-Z0-9_:,=.-]*) exit 2;; esac
 case "$size" in ''|0*|*[!0-9]*) exit 2;; esac
@@ -38,10 +39,15 @@ actual_hash=$(sha256sum < "$wav"); actual_hash=${actual_hash%% *}
 echo "verified WAV SHA256=$hash bytes=$size" >&2
 # Strict image requires the native engine; do not silently downgrade.
 if [ -x /usr/local/bin/maos-pcm ]; then
-  /usr/local/bin/maos-pcm "$device" "$wav"
+  if [ "$profile" = balanced ]; then
+    /usr/local/bin/maos-pcm "$device" "$wav"
+  else
+    /usr/local/bin/maos-pcm "$device" "$wav" "$profile"
+  fi
 elif [ -e /etc/maos-strict-pcm ]; then
   echo "strict PCM engine missing" >&2; exit 1
 else
+  [ "$profile" = balanced ] || { echo "nondefault profile requires native PCM engine" >&2; exit 1; }
   echo "mAOS baseline ALSA playback starting (exact hardware negotiation not verified)" >&2
   aplay -D "$device" -t wav --disable-resample --disable-channels --disable-format --fatal-errors --buffer-time=500000 --period-time=125000 "$wav"
 fi
