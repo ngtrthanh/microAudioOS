@@ -1,0 +1,80 @@
+name: Publish verified flash candidate
+on:
+  push:
+    branches: ['release/publish-flash-candidate']
+    paths: ['.github/workflows/publish-flash-candidate.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: publish-flash-a611f38
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'ngtrthanh/microAudioOS' && github.ref == 'refs/heads/release/publish-flash-candidate'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE: a611f38d869c948990b530cdcbf76241ce1f7090
+      RUN_ID: '46209673959'
+      TAG: flash-2026.11.29-rc1
+    steps:
+      - name: Validate original successful build
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID" | jq -e --arg sha "$SOURCE" '.head_sha == $sha and .conclusion == "success" and .status == "completed"'
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" | jq -e '([.jobs[] | select(.conclusion=="success") | .name] | sort) == (["test","build (cm4)","build (pi4)","build (pi5)"] | sort)'
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts" > /tmp/maos-artifacts.json
+      - name: Verify archive and image integrity
+        run: |
+          set -euo pipefail
+          mkdir -p dist /tmp/maos-zips
+          while read -r board role id digest; do
+            name="mAOS-$role-$board-arm64"
+            jq -e --arg sha "$SOURCE" --arg name "mAOS-$board-arm64" --arg digest "sha256:$digest" --argjson id "$id" '.artifacts[] | select(.id==$id and .name==$name and .expired==false and .digest==$digest and .workflow_run.head_sha==$sha)' /tmp/maos-artifacts.json >/dev/null
+            zip="/tmp/maos-zips/$board.zip"
+            gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > "$zip"
+            printf '%s  %s\n' "$digest" "$zip" | sha256sum -c -
+            python3 - "$zip" "$name" <<'PY'
+          import sys, zipfile, pathlib, shutil
+          path,name=sys.argv[1:]
+          expected={name+s for s in (".img.xz",".img.xz.sha256",".buildinfo",".config")}
+          with zipfile.ZipFile(path) as z:
+              assert len(z.namelist()) == len(expected) and set(z.namelist()) == expected, z.namelist()
+              assert sum(i.file_size for i in z.infolist()) < 300*1024*1024
+              for n in expected:
+                  with z.open(n) as src, pathlib.Path("dist",n).open("xb") as dst:
+                      shutil.copyfileobj(src,dst)
+          PY
+            printf 'commit=%s\nboard=%s\nrole=%s\n' "$SOURCE" "$board" "$role" | cmp - "dist/$name.buildinfo"
+            (cd dist; grep -Eq "^[a-f0-9]{64}  $name\\.img\\.xz$" "$name.img.xz.sha256"; sha256sum --strict -c "$name.img.xz.sha256"; xz -t "$name.img.xz")
+          done <<'ASSETS'
+          cm4 A 15291220400 5333e8f661915950d7191052f26b0b28114f8efaacca279dfda050df47afee56
+          pi4 B 15290682335 4866f48156885225b82137c09172df1c383371f2ffe1871efe4f0fc546ad59c9
+          pi5 B 15290382603 a40309c19fa8fe5c5630e8597f2f9060adc164efe22ed510d8229db16ea1ff95
+          ASSETS
+          (cd dist; sha256sum *.img.xz > SHA256SUMS)
+      - name: Publish immutable revision as experimental prerelease
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Release exists; inspect it rather than overwriting assets." >&2
+            exit 1
+          fi
+          cat > /tmp/notes.md <<'NOTES'
+          ## Experimental flash candidate — 29 November 2026
+          Full image build passed on CI run [46209673959](https://github.com/ngtrthanh/microAudioOS/actions/runs/46209673959). Source commit a611f38d869c948990b530cdcbf76241ce1f7090. Original artifact ZIP digests, per-image SHA256, buildinfo and XZ integrity are checked by this publishing workflow.
+          
+          - CM4: Box A server. Pi4/Pi5: Box B endpoint. Use the same candidate revision for both.
+          - Flash only spare media using Raspberry Pi Imager (CM4 eMMC requires rpiboot). Follow [FLASHME](https://github.com/ngtrthanh/microAudioOS/blob/a611f38d869c948990b530cdcbf76241ce1f7090/FLASHME.md) and [PLAYME](https://github.com/ngtrthanh/microAudioOS/blob/a611f38d869c948990b530cdcbf76241ce1f7090/PLAYME.md).
+          - Full build and host CI passed; boot, DAC, physical network and sound quality have NOT been qualified. Lab LAN only; no Internet exposure.
+          - Project source MIT-0. Included Linux/Buildroot and third-party packages retain their respective licenses. Exact project build recipe and configuration are linked/attached; Buildroot 2026.08.2: https://github.com/buildroot/buildroot/tree/2026.08.2 . Full corresponding-source and third-party license bundle review remains open; no license-compliance certification implied.
+          - This is a prerelease, not a stable release. Report issues with board, revision and logs, removing secrets.
+          NOTES
+          gh release create "$TAG" --repo "$GH_REPO" --target "$SOURCE" --title "μ Audio OS — Flash Candidate 2026.11.29 RC1" --notes-file /tmp/notes.md --prerelease --draft dist/*
+          gh release view "$TAG" --repo "$GH_REPO" --json assets,isDraft,isPrerelease | jq -e '.isDraft and .isPrerelease and (.assets|length)==13'
+          gh release edit "$TAG" --repo "$GH_REPO" --draft=false --prerelease --latest=false
+          gh release view "$TAG" --repo "$GH_REPO" --json url,tagName,isDraft,isPrerelease,assets
