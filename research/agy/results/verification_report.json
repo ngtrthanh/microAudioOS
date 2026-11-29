@@ -1,0 +1,157 @@
+{
+  "suite": "AGY Gate 0B Source, Model & Executed Verification (Rev 2)",
+  "python_version": "3.13.1",
+  "host_os": "win32",
+  "rc1_source_audit": {
+    "evidence_level": "D2-source (pinned RC1 git blobs)",
+    "pinned_rc1_commit": "a611f38d869c948990b530cdcbf76241ce1f7090",
+    "file_sha256": {
+      "engine/pcm.c": "89b872b11549f677b403a6e83558ee4dd74e38369b36cbeea39f433d5807e803",
+      "scripts/play.sh": "09044915406557f4887c01c574a451364a0a8ea6cf41332a8c8d6e2ee8d37c91",
+      "scripts/receive.sh": "d936ca1be99a5689865bad27dfd003a5288bc197e3f29a8d4ebc20217bebf12c",
+      "buildroot/build-image.sh": "4158e1962f6aa77f273884d5846d7a8d9e842cfa1fdb1f396e046f7e9d208d83",
+      "ui/main.go": "f287f72cf1976528f67a3c0f70531302574818b8ab988d7bc88e2ade8426c4a4",
+      "ui/flac.go": "bd8b9b3bfd0be4ca7feb62b221d1a400c6d5f96cdeda014e88135290130e64df",
+      "ui/import.go": "25214119ac4910fe52d75281874a6abc95341a334addb56a3269e53d6951637f"
+    },
+    "verified_invariants": {
+      "f01_s05maos_default_tmpfs_without_size_opt": true,
+      "f02_pcm_c_hardcodes_stereo_only": true,
+      "f02_main_go_clears_entire_queue_on_any_error": true,
+      "f03_pcm_c_drains_and_closes_alsa_per_track": true,
+      "f03_play_sh_spawns_per_track_ssh": true,
+      "f04_note_pcm_c_logs_negotiated_buffer_and_period": true,
+      "f05_pinned_selects_highest_cpu_index_only": true,
+      "f06_pcm_c_lacks_signal_handler": true,
+      "f07_flac_go_keeps_first_tag_value_only": true
+    },
+    "f04_kernel_correction": {
+      "status": "RETRACTED_1MIB_ASSUMPTION",
+      "linux_6_12_behavior": "Linux >=5.19 / 6.12 sound/usb/pcm.c sets buffer_bytes_max=INT_MAX with SNDRV_PCM_HW_PARAM_BUFFER_TIME <= 2,000,000 us and SNDRV_DMA_TYPE_VMALLOC (default snd_usb_use_vmalloc=true; 512 KiB cap only if use_vmalloc=0). pcm.c lines 96-99 already log negotiated period_us/buffer_us; actual target negotiation on DS-10 EVO remains UNKNOWN pending D4 hardware test."
+    }
+  },
+  "f01_memory_staging_model": {
+    "evidence_level": "D2-model (conditional on runtime MemAvailable, tmpfs options, GPU/kernel carveout, and rounding)",
+    "reference_25min_24_96_wav_mib": 823.97,
+    "modeled_scenarios": [
+      {
+        "scenario_label": "CM4 1 GiB (modeled with config_cm4io_64bit.txt gpu_mem_1024=100)",
+        "assumed_physical_ram_mib": 1024,
+        "assumed_gpu_carveout_mib": 100,
+        "assumed_kernel_reserved_mib": 36,
+        "modeled_visible_ram_kib": 909312,
+        "modeled_default_dev_shm_kib": 454656,
+        "modeled_local_flac_max_wav_mib": 158.0,
+        "modeled_box_a_decode_max_wav_mib": 316.0,
+        "modeled_max_duration_24_96_local_min": 4.79,
+        "modeled_max_duration_24_192_local_min": 2.4,
+        "modeled_plays_25min_24_96_local": false
+      },
+      {
+        "scenario_label": "CM4 2 GiB (modeled illustrative baseline)",
+        "assumed_physical_ram_mib": 2048,
+        "assumed_gpu_carveout_mib": 76,
+        "assumed_kernel_reserved_mib": 44,
+        "modeled_visible_ram_kib": 1974272,
+        "modeled_default_dev_shm_kib": 987136,
+        "modeled_local_flac_max_wav_mib": 418.0,
+        "modeled_box_a_decode_max_wav_mib": 836.0,
+        "modeled_max_duration_24_96_local_min": 12.68,
+        "modeled_max_duration_24_192_local_min": 6.34,
+        "modeled_plays_25min_24_96_local": false
+      },
+      {
+        "scenario_label": "CM4/Pi4 4 GiB (modeled illustrative baseline)",
+        "assumed_physical_ram_mib": 4096,
+        "assumed_gpu_carveout_mib": 76,
+        "assumed_kernel_reserved_mib": 56,
+        "modeled_visible_ram_kib": 4059136,
+        "modeled_default_dev_shm_kib": 2029568,
+        "modeled_local_flac_max_wav_mib": 927.0,
+        "modeled_box_a_decode_max_wav_mib": 1854.0,
+        "modeled_max_duration_24_96_local_min": 28.13,
+        "modeled_max_duration_24_192_local_min": 14.06,
+        "modeled_plays_25min_24_96_local": true
+      },
+      {
+        "scenario_label": "Pi4/Pi5 8 GiB (modeled illustrative baseline)",
+        "assumed_physical_ram_mib": 8192,
+        "assumed_gpu_carveout_mib": 76,
+        "assumed_kernel_reserved_mib": 72,
+        "modeled_visible_ram_kib": 8237056,
+        "modeled_default_dev_shm_kib": 4118528,
+        "modeled_local_flac_max_wav_mib": 1947.0,
+        "modeled_box_a_decode_max_wav_mib": 2048.0,
+        "modeled_max_duration_24_96_local_min": 59.07,
+        "modeled_max_duration_24_192_local_min": 29.54,
+        "modeled_plays_25min_24_96_local": true
+      }
+    ],
+    "local_double_staging_boundary_proof": {
+      "initial_shm_free_kib": 399360,
+      "play_sh_limit_bytes": 137363456,
+      "play_sh_allows_decode": true,
+      "shm_free_after_copy1_and_4k_dentry_kib": 265212,
+      "receive_sh_limit_bytes": 137359360,
+      "receive_sh_accepts_copy2": false,
+      "assertion_passed": true
+    }
+  },
+  "d3_go_executed_checks": {
+    "evidence_level": "D3-executed (real unmodified RC1 Go code compiled and run)",
+    "go_toolchain": "go version go1.25.2 windows/amd64",
+    "f07_rc1_flac_go_executed": {
+      "status": "CONFIRMED_DEFECT",
+      "executed_output": {
+        "composer": "Gustav Mahler",
+        "retained_artist": "Wiener Philharmoniker",
+        "retained_genre": "Classical",
+        "sample_rate": 44100
+      },
+      "dropped_tags_verified": [
+        "ARTIST=Leonard Bernstein",
+        "GENRE=Symphony"
+      ]
+    },
+    "rc1_ui_cross_os_portability_executed": {
+      "linux_arm64_go_vet_exit": 0,
+      "windows_amd64_go_vet_exit": 1,
+      "unguarded_linux_syscalls_in_import_go_confirmed": true
+    }
+  },
+  "pcm_parser_verification": {
+    "d2_model_verification": {
+      "evidence_level": "D2-model",
+      "results": [
+        {
+          "case": "mono_24_96_rejected_f02",
+          "accepted": false,
+          "message": "unsupported or inconsistent PCM parameters",
+          "classification": "defect: 1ch mono rejected; combined with main.go:243 wipes queue"
+        },
+        {
+          "case": "extensible_non_fl_fr_mask_rejected",
+          "accepted": false,
+          "message": "unsupported stereo channel map",
+          "classification": "by-design strict FL|FR filter; UI should skip/refuse without wiping queue"
+        },
+        {
+          "case": "extensible_24in32_nonzero_lsb_rejected",
+          "accepted": false,
+          "message": "nonzero padding in 24-in-32 PCM",
+          "classification": "by-design per MS WAVEFORMATEXTENSIBLE ksmedia spec requiring zero LSB padding"
+        },
+        {
+          "case": "ffmpeg_18byte_fmt_accepted",
+          "accepted": true,
+          "message": "PCM rate=96000 channels=2 bits=24 valid=24",
+          "classification": "valid 18-byte fmt chunk accepted"
+        }
+      ]
+    },
+    "d3_native_c_inspect": {
+      "evidence_level": "NOT_RUN",
+      "reason": "Windows host lacks POSIX <sys/mman.h> / O_NOFOLLOW; run on Linux host for D3 native C binary execution"
+    }
+  }
+}
