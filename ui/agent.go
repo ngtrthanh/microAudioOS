@@ -51,7 +51,7 @@ func (a *App) agentAPI(w http.ResponseWriter,r *http.Request){
  switch r.URL.Path {
  case "/api/agent/health":
   mode:="separated";if a.cfg.Target=="local"{mode="direct"}
-  reply(w,map[string]any{"schema":1,"architecture":runtime.GOARCH,"phase":a.state.Phase,"mode":mode,"device_configured":deviceRE.MatchString(a.cfg.Device),"track_count":len(a.tracks),"queued":len(a.state.Queue),"completed_this_boot":a.state.Completed,"importing":a.importing,"probing":a.probing,"probe_at":a.state.ProbeAt,"staged_bytes_verified":a.state.Verified,"alsa_parameters":a.state.Hardware,"analog_measurement":nil,"endpoint_live_probe":false,"capabilities":[]string{"health","playback","search"}})
+  reply(w,map[string]any{"schema":1,"architecture":runtime.GOARCH,"phase":a.state.Phase,"mode":mode,"device_configured":deviceRE.MatchString(a.cfg.Device),"track_count":len(a.tracks),"queued":len(a.state.Queue),"completed_this_boot":a.state.Completed,"importing":a.importing,"probing":a.probing,"probe_at":a.state.ProbeAt,"staged_bytes_verified":a.state.Verified,"alsa_parameters":a.state.Hardware,"requested_profile":a.cfg.Profile,"applied_profile":a.state.ProfileApplied,"analog_measurement":nil,"endpoint_live_probe":false,"capabilities":[]string{"health","playback","search"}})
  case "/api/agent/playback":
   var current *AgentTrack
   if a.state.Current!=nil{v:=agentTrack(*a.state.Current);current=&v}
