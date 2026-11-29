@@ -1,0 +1,11 @@
+[Unit]
+Description=mAOS boot report
+After=maos-ui.service NetworkManager.service
+RequiresMountsFor=/boot/firmware
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/maos-bootlog
+
+[Install]
+WantedBy=multi-user.target

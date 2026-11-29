@@ -1,0 +1,37 @@
+name: mAOS image on Raspberry Pi OS
+on:
+  push:
+    branches: [fw/pios-base]
+permissions:
+  contents: read
+concurrency:
+  group: pios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  box-a-cm5:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - name: Host tools
+        run: sudo apt-get update && sudo apt-get install -y build-essential libasound2-dev xz-utils parted e2fsprogs
+      - name: Build image
+        run: sudo env "PATH=$PATH" bash pios/build.sh "$RUNNER_TEMP/pios"
+      # One raw image per ZIP so Raspberry Pi Imager writes it correctly.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mAOS-cm5-pios
+          path: ${{ runner.temp }}/pios/*.img
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mAOS-cm5-pios-meta
+          path: |
+            ${{ runner.temp }}/pios/*.sha256
+            ${{ runner.temp }}/pios/*.buildinfo
+          retention-days: 14

@@ -1,0 +1,12 @@
+[Unit]
+Description=mAOS web UI
+After=maos-provision.service maos-music.service
+
+[Service]
+Environment=HOME=/root
+ExecStart=/usr/local/bin/maos-ui -listen 0.0.0.0:8080 -music /mnt/music
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

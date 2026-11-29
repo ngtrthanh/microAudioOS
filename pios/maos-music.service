@@ -1,0 +1,10 @@
+[Unit]
+Description=Mount the MAOS-MUSIC library disk
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/maos-music start
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

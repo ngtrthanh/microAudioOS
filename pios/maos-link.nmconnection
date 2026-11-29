@@ -1,0 +1,16 @@
+# Private link to Box B on the PCIe Ethernet port; the onboard port stays on DHCP.
+[connection]
+id=maos-link
+type=ethernet
+autoconnect-priority=100
+
+[match]
+driver=r8169;
+
+[ipv4]
+method=manual
+address1=10.77.0.1/24
+never-default=true
+
+[ipv6]
+method=disabled
