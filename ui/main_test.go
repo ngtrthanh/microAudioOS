@@ -94,3 +94,13 @@ func TestFavoriteIdlePolicy(t *testing.T){
  w:=httptest.NewRecorder();a.api(w,req());if w.Code!=409{t.Fatal(w.Code)}
  a.busy=false;w=httptest.NewRecorder();a.api(w,req());if w.Code!=200||!a.collection.Favorites["a"]{t.Fatal(w.Code)}
 }
+
+func TestProfileValidation(t *testing.T){
+ a:=&App{dir:t.TempDir()}
+ for _,tc:=range []struct{profile string;code int}{{"balanced",200},{"quiet",200},{"pinned",200},{"invalid",400},{"quiet; reboot",400}}{
+  body:="{\"Target\":\"local\",\"Device\":\"hw:0\",\"Profile\":\""+tc.profile+"\"}"
+  r:=httptest.NewRequest("POST","/api/config",strings.NewReader(body));w:=httptest.NewRecorder();a.api(w,r)
+  if w.Code!=tc.code{t.Fatalf("%q got %d",tc.profile,w.Code)}
+ }
+ if a.cfg.Profile!="pinned"{t.Fatal("invalid profile replaced config")}
+}
