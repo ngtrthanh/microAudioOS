@@ -1,0 +1,6 @@
+wrangler.jsonc
+.dev.vars
+.env
+.wrangler/
+node_modules/
+*.sqlite
