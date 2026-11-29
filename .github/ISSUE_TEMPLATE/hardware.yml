@@ -1,0 +1,19 @@
+name: Hardware report
+description: Boot, network, USB DAC results (success or failure)
+labels: [help wanted]
+body:
+  - type: input
+    id: commit
+    attributes: {label: Image commit and board role, placeholder: "abc1234, cm4 A"}
+    validations: {required: true}
+  - type: input
+    id: hardware
+    attributes: {label: Board, carrier and DAC}
+    validations: {required: true}
+  - type: textarea
+    id: result
+    attributes: {label: What worked and what failed, description: Sample formats tried and exact errors}
+    validations: {required: true}
+  - type: textarea
+    id: logs
+    attributes: {label: Logs, description: "aplay -l, /proc/asound/card*/stream0, dmesg. Remove tokens, keys and private addresses.", render: text}
