@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Build an experimental flash image. Linux non-root build user.
 set -euo pipefail
-# Default topology: router - CM4 (A, dual LAN) - Pi (B) - USB DAC.
-[[ $# == 3 || $# == 4 ]] || { echo "usage: $0 pi4|pi5|cm4 BUILDROOT_SOURCE OUTPUT [A|B]"; exit 2; }
+# Default topology: router - CM5 or CM4 (A, dual LAN) - Pi (B) - USB DAC.
+[[ $# == 3 || $# == 4 ]] || { echo "usage: $0 pi4|pi5|cm4|cm5 BUILDROOT_SOURCE OUTPUT [A|B]"; exit 2; }
 board=$1; br=$(realpath "$2"); out=$(realpath -m "$3")
 root=$(cd "$(dirname "$0")/.." && pwd)
 case "$board" in
  pi4) def=raspberrypi4_64_defconfig; role=B;;
  pi5) def=raspberrypi5_defconfig; role=B;;
  cm4) def=raspberrypicm4io_64_defconfig; role=A;;
+ cm5) def=raspberrypicm5io_defconfig; role=A;;
  *) exit 2;;
 esac
 role=${4:-$role}
@@ -31,6 +32,13 @@ setcfg BR2_TARGET_GENERIC_HOSTNAME "\"maos-$role-$board\""
 setcfg BR2_SYSTEM_DHCP '""'
 setcfg BR2_ROOTFS_OVERLAY "\"$overlay\""
 setcfg BR2_TARGET_ROOTFS_EXT2_SIZE '"256M"'
+if [[ $board == cm5 ]]; then
+ # The external PCIe lane (second Ethernet on dual-LAN carriers) is disabled in the CM5 device tree.
+ cm5cfg=$(sed -n 's/^BR2_PACKAGE_RPI_FIRMWARE_CONFIG_FILE="\(.*\)"/\1/p' "$cfg")
+ test -f "$br/$cm5cfg"
+ { cat "$br/$cm5cfg"; printf '\n# mAOS: external PCIe for the second Ethernet port\ndtparam=pciex1\n'; } > "$out/maos-config.txt"
+ setcfg BR2_PACKAGE_RPI_FIRMWARE_CONFIG_FILE "\"$out/maos-config.txt\""
+fi
 # Set mount points at runtime; do not let playback fall back to disk.
 cat > "$overlay/etc/init.d/S05maos" <<'INIT'
 #!/bin/sh

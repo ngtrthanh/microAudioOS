@@ -73,7 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        board: [pi4, pi5, cm4]
+        board: [pi4, pi5, cm4, cm5]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
