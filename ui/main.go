@@ -50,13 +50,15 @@ type Track struct {
  path string
  cover string
 }
-type Config struct { Target string; Device string }
+type Config struct { Target string; Device string; Profile string }
+func validProfile(s string)bool{return s==""||s=="balanced"||s=="quiet"||s=="pinned"}
 type Status struct {
  Phase string
  Current *Track
  Queue []Track
  Verified bool
  Hardware string
+ ProfileApplied string
  Message string
  Probe string
  ProbeAt string
@@ -170,6 +172,7 @@ func (a *App) api(w http.ResponseWriter,r *http.Request){
   case "/api/config":
    if a.busy||a.probing||a.importing{fail(w,409,"Finish playback first");return}
    var c Config;if !decode(w,r,&c){return}
+   if !validProfile(c.Profile){fail(w,400,"Unknown playback profile");return};if c.Profile==""{c.Profile="balanced"}
    if !validTarget(c.Target)||(c.Device!=""&&!deviceRE.MatchString(c.Device)){fail(w,400,"Use local or user@host; leave device empty until probe or use hw:CARD=ID,DEV=0");return}
    b,_:=json.Marshal(c);if e:=os.WriteFile(filepath.Join(a.dir,"config.json.tmp"),b,0600);e!=nil{fail(w,500,e.Error());return}
    if e:=os.Rename(filepath.Join(a.dir,"config.json.tmp"),filepath.Join(a.dir,"config.json"));e!=nil{fail(w,500,e.Error());return}
@@ -180,7 +183,7 @@ func (a *App) api(w http.ResponseWriter,r *http.Request){
    a.probing=true;c:=a.cfg;go a.probe(c);reply(w,map[string]bool{"started":true})
   case "/api/enqueue":
    if a.probing||a.importing{fail(w,409,"Probe or import in progress");return}
-   if !validTarget(a.cfg.Target)||!deviceRE.MatchString(a.cfg.Device){fail(w,400,"Configure endpoint first");return}
+   if !validTarget(a.cfg.Target)||!validProfile(a.cfg.Profile)||!deviceRE.MatchString(a.cfg.Device){fail(w,400,"Configure endpoint first");return}
    var req struct{IDs []string};if !decode(w,r,&req){return}
    if len(req.IDs)==0||len(req.IDs)+len(a.state.Queue)>500{fail(w,400,"Queue limit 500");return}
    items:=[]Track{};for _,id:=range req.IDs{t,ok:=a.find(id);if !ok{fail(w,404,"Unknown track");return};items=append(items,t)}
@@ -214,6 +217,7 @@ func (c *capture) Write(p []byte)(int,error){
   i:=strings.IndexByte(c.pending,'\n');if i<0{break}
   line:=strings.TrimSuffix(c.pending[:i],"\r");c.pending=c.pending[i+1:]
   if strings.HasPrefix(line,"verified WAV SHA256="){c.a.state.Verified=true;if c.a.state.Phase=="STAGING"{c.a.state.Phase="OPENING DAC"}}
+  if strings.HasPrefix(line,"mAOS profile="){c.a.state.ProfileApplied=line}
   if strings.HasPrefix(line,"mAOS hardware PCM "){c.a.state.Hardware=line;c.a.state.Phase="PLAYBACK SESSION"}
   if strings.HasPrefix(line,"mAOS baseline ALSA playback starting"){c.a.state.Phase="PLAYBACK SESSION"}
  }
@@ -225,13 +229,14 @@ func (a *App) run(){
  for {
   a.mu.Lock()
   if len(a.state.Queue)==0{a.busy=false;a.state.Current=nil;if a.state.Phase!="ERROR"{a.state.Phase="IDLE"};a.mu.Unlock();return}
-  t:=a.state.Queue[0];a.state.Queue=a.state.Queue[1:];a.state.QueueVersion++;a.state.Current=&t;a.state.Phase="STAGING";a.state.Verified=false;a.state.Hardware="";a.state.Message="";a.state.Started=time.Now().Format(time.RFC3339);cfg:=a.cfg
+  t:=a.state.Queue[0];a.state.Queue=a.state.Queue[1:];a.state.QueueVersion++;a.state.Current=&t;a.state.Phase="STAGING";a.state.Verified=false;a.state.Hardware="";a.state.ProfileApplied="";a.state.Message="";a.state.Started=time.Now().Format(time.RFC3339);cfg:=a.cfg
   a.mu.Unlock()
   // Reject media replaced with symlink after scanning. Trusted read-only music mount expected.
   inf,e:=os.Lstat(t.path)
   if e==nil&&!inf.Mode().IsRegular(){e=errors.New("media is not a regular file")}
   if e==nil{
-   cmd:=exec.Command(a.player,cfg.Target,cfg.Device,t.path);cap:=&capture{a:a}
+   args:=[]string{cfg.Target,cfg.Device,t.path};if cfg.Profile!=""&&cfg.Profile!="balanced"{args=append(args,cfg.Profile)}
+   cmd:=exec.Command(a.player,args...);cap:=&capture{a:a}
    cmd.Stdout=io.Discard;cmd.Stderr=cap;e=cmd.Run()
   }
   a.mu.Lock()
@@ -254,7 +259,7 @@ func main(){
  token:=strings.TrimSpace(string(b));if len(token)<32{log.Fatal("invalid token")}
  abs,e:=filepath.Abs(*root);if e!=nil{log.Fatal(e)}
  a:=&App{root:abs,dir:*dir,player:*player,token:token,agentToken:agentToken,cfg:Config{Target:"root@10.77.0.2"},state:Status{Phase:"IDLE",Queue:[]Track{}},tracks:[]Track{}}
- if b,e:=os.ReadFile(filepath.Join(*dir,"config.json"));e==nil{if json.Unmarshal(b,&a.cfg)!=nil||!validTarget(a.cfg.Target)||(a.cfg.Device!=""&&!deviceRE.MatchString(a.cfg.Device)){a.cfg=Config{Target:"root@10.77.0.2"}}}
+ if b,e:=os.ReadFile(filepath.Join(*dir,"config.json"));e==nil{if json.Unmarshal(b,&a.cfg)!=nil||!validTarget(a.cfg.Target)||!validProfile(a.cfg.Profile)||(a.cfg.Device!=""&&!deviceRE.MatchString(a.cfg.Device)){a.cfg=Config{Target:"root@10.77.0.2"}}}
  a.collection,e=loadCollection(*dir);if e!=nil{a.collection=emptyCollection();a.collectionError=e.Error();log.Printf("collection disabled: %v",e)}
  if t,e:=scan(abs);e==nil{a.tracks=t}else{a.state.Message=e.Error()}
  mux:=http.NewServeMux();mux.HandleFunc("/api/",a.api);mux.HandleFunc("/",func(w http.ResponseWriter,r *http.Request){if r.URL.Path!="/"||r.Method!="GET"{http.NotFound(w,r);return};w.Header().Set("Content-Type","text/html; charset=utf-8");w.Write(page)})
