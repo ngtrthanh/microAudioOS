@@ -4,3 +4,4 @@ header{background:var(--sidebar);border-radius:0 0 var(--radius) var(--radius)}.
 .launchNote{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0!important;font-size:13px!important}.launchNote strong{color:var(--gold);font-size:12px;letter-spacing:2px}.launchNote span{color:var(--muted)}
 
 .flashLink{display:flex;align-items:center;justify-content:center;border-radius:8px;min-height:40px;padding:8px 13px;background:var(--gold);color:var(--onaccent);font-weight:650;text-align:center}.layout>*{min-width:0}#cats{min-width:0;max-width:100%}
+footer button{margin-left:8px;min-height:32px;padding:3px 10px;font-size:12px}@media(max-width:640px){.layout{grid-template-columns:minmax(0,1fr)}.flashLink{grid-column:1/-1}nav{grid-template-columns:repeat(3,1fr)}h1{font-size:32px}}

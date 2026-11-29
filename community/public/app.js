@@ -14,13 +14,16 @@ async function api(path,data,admin=false){
  const j=await r.json();if(!r.ok)throw Error(j.error||"Yêu cầu thất bại");return j;
 }
 function show(v){for(const id of ["home","thread","listen","contribute","admin"])$(id).hidden=id!==v;document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===v));if(v==="contribute")return loadLedger();if(v==="listen")return loadTracks();}
-document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>run(()=>show(b.dataset.view)));
+function setHash(h){if(location.hash.slice(1)!==h)history.pushState(null,"",h?"#"+h:location.pathname)}
+async function route(){const h=location.hash.slice(1),m=/^t\/([1-9][0-9]{0,14})$/.exec(h);if(m)return openThread(Number(m[1]));return show(["listen","contribute","admin"].includes(h)?h:"home")}
+window.addEventListener("popstate",()=>run(route));
+document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>run(()=>{const v=b.dataset.view;setHash(v==="home"?"":v);return show(v)}));
 function topicCard(t){const n=el("article",undefined,"topic");n.append(el("div",categories[t.category]+" · "+(stages[t.stage]||t.stage),"meta"));const title=el("h3");const b=btn(t.title,()=>openThread(t.id));b.className="link";title.append(b);n.append(title,el("p",t.excerpt),el("div",t.author+" · "+t.created_at.slice(0,10)+" · "+t.replies+" trả lời","meta"));return n}
 async function loadTopics(more=false){const q=new URLSearchParams({category});if(more&&topicCursor)q.set("before",topicCursor);const j=await api("topics?"+q);if(!more)$("topics").replaceChildren();j.topics.forEach(t=>$("topics").append(topicCard(t)));topicCursor=j.topics.at(-1)?.id||0;$("moreTopics").hidden=j.topics.length<30;if(!more&&!j.topics.length)$("topics").append(el("p","Chưa có chủ đề được duyệt."))}
 $("refresh").onclick=()=>run(()=>loadTopics());$("moreTopics").onclick=()=>run(()=>loadTopics(true));
 document.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>run(async()=>{category=b.dataset.cat;document.querySelectorAll("[data-cat]").forEach(c=>c.classList.toggle("active",c===b));await loadTopics()}));
 function fullPost(t){const n=el("article",undefined,"topic");if(t.title)n.append(el("h2",t.title));n.append(el("div",t.author+" · "+t.created_at.slice(0,10),"meta"),el("p",t.body,"topic-body"));return n}
-async function openThread(id,more=false){const j=await api("thread?id="+id+(more&&replyCursor?"&after="+replyCursor:""));topicId=id;if(!more){replyCursor=0;$("threadTopic").replaceChildren(fullPost(j.topic));$("replies").replaceChildren();await show("thread")}j.replies.forEach(t=>$("replies").append(fullPost(t)));replyCursor=j.replies.at(-1)?.id||0;$("moreReplies").hidden=j.replies.length<50}
+async function openThread(id,more=false){const j=await api("thread?id="+id+(more&&replyCursor?"&after="+replyCursor:""));topicId=id;if(!more){replyCursor=0;$("threadTopic").replaceChildren(fullPost(j.topic));$("replies").replaceChildren();setHash("t/"+id);await show("thread")}j.replies.forEach(t=>$("replies").append(fullPost(t)));replyCursor=j.replies.at(-1)?.id||0;$("moreReplies").hidden=j.replies.length<50}
 $("moreReplies").onclick=()=>run(()=>openThread(topicId,true));
 async function loadLedger(){const j=await api("ledger");$("ledger").replaceChildren();for(const k of ["ai","time","hardware","funds"]){const n=el("article",undefined,"panel");n.append(el("h2",names[k]));for(const s of ["approved","fulfilled"]){const v=j.totals.find(x=>x.kind===k&&x.status===s);n.append(el("div",s==="approved"?"Cam kết đã duyệt":"Đã thực hiện","meta"),el("div",Number(v?.amount||0).toLocaleString("vi-VN"),"metric"))}$("ledger").append(n)}}
 async function getConfig(){return configPromise??=(api("config").then(v=>config=v).catch(e=>{configPromise=null;throw e}))}
@@ -41,4 +44,5 @@ const skins=new Set(["graphite","onyx","silver","midnight","studio","vintage"]);
 function setSkin(name){if(!skins.has(name))name="graphite";document.documentElement.dataset.skin=name;$("skin").value=name;try{localStorage.setItem("maos-skin",name)}catch{}}
 let savedSkin="graphite";try{savedSkin=localStorage.getItem("maos-skin")||"graphite"}catch{}
 setSkin(savedSkin);$("skin").onchange=()=>setSkin($("skin").value);
-run(()=>{show("home");return loadTopics()});
+run(()=>loadTopics());
+run(route);

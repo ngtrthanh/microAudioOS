@@ -1,0 +1,56 @@
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+body[data-mode=solo] .only-dual,body:not([data-mode=solo]) .only-solo{display:none}
+header,main,footer{max-width:960px;margin:auto;padding:14px 16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{font-size:22px;font-weight:650;color:var(--text)}.brand b{color:var(--gold)}
+a{color:var(--teal);text-decoration:none}
+:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
+.btn,button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 14px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);font:inherit;cursor:pointer}
+.btn.big{background:var(--gold);border-color:var(--gold);color:var(--onaccent);font-weight:700;min-height:48px}
+.steps{position:sticky;top:0;z-index:5;display:flex;justify-content:center;gap:6px;padding:8px;background:var(--bar);border-block:1px solid var(--line)}
+.steps a{flex:1;max-width:140px;display:flex;gap:6px;align-items:center;justify-content:center;min-height:40px;border-radius:8px;color:var(--text)}
+.steps b,h2 b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--gold);color:var(--onaccent);font-size:13px}
+.intro{text-align:center;padding:18px 0 8px}
+h1{font-size:clamp(28px,7vw,52px);line-height:1.15;margin:0}h1 em{font-style:normal;color:var(--gold)}
+h2{display:flex;gap:10px;align-items:center;font-size:22px;margin:0 0 14px}
+h3{margin:0 0 6px;font-size:19px}h3 span{display:block;font-size:13px;font-weight:400;color:var(--muted)}
+p{color:var(--muted);margin:8px 0}
+.warn{display:inline-block;border:1px solid var(--gold);border-radius:9px;padding:8px 12px;font-size:13px;color:var(--text)}
+.mode{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:420px;margin:12px auto 0}
+.mode button{flex-direction:column;gap:0;padding:10px}.mode span{font-size:12px;color:var(--muted)}
+.mode button[aria-pressed=true]{border:2px solid var(--gold);background:var(--active)}
+section{padding:26px 0;border-top:1px solid var(--line);margin-top:16px;scroll-margin-top:58px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.fw,.task,details{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;min-width:0}
+.fw{display:flex;flex-direction:column;gap:8px}.fw p{margin:0;font-size:13px}.fw h3{font-size:28px;margin:0}
+.fw .tag{color:var(--gold);font-weight:700;font-size:12px}
+code,pre{font:12.5px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.hash{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;border-top:1px solid var(--line);padding-top:8px}
+.hash span{grid-column:1/-1;font-size:11px;color:var(--muted)}.hash code{color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.small{font-size:13px}
+.flow{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;counter-reset:f}
+.flow li{counter-increment:f;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;font-weight:600}
+.flow li::before{content:counter(f);display:block;font-size:28px;color:var(--gold)}
+.flow small{display:block;font-weight:400;color:var(--muted)}
+details,.task{margin-top:12px}summary{cursor:pointer;color:var(--gold);min-height:28px}
+li{margin:8px 0}
+.cmd{display:flex;gap:8px;align-items:flex-start}.cmd pre{flex:1;min-width:0;margin:0;white-space:pre-wrap;background:var(--log);border:1px solid var(--line);border-radius:8px;padding:10px}
+table{border-collapse:collapse;width:100%;max-width:340px}th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;font-size:13px}
+.move{display:grid;gap:2px;background:var(--log);border-radius:8px;padding:8px 10px}.move i{color:var(--gold);font-style:normal;font-weight:700}
+figure{margin:0}figcaption{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;font-size:13px;color:var(--muted);margin-top:10px}
+.k::before{content:"";display:inline-block;width:20px;border-top:4px solid;margin-right:6px;vertical-align:middle}.k.lan::before{border-color:var(--teal)}.k.usb::before{border-color:var(--gold)}.k.pwr::before{border-top-style:dashed;border-color:var(--muted)}
+.wire{display:block;width:100%;max-width:520px;height:auto;margin:auto}
+.wire text{text-anchor:middle;fill:var(--text)}.wire .left{text-anchor:start}
+.wire .t{font-size:13px;font-weight:700}.wire .s{font-size:11.5px;fill:var(--muted)}
+.wire .node,.wire .board{fill:var(--panel);stroke:var(--line);stroke-width:1.5}.wire .board{stroke:var(--gold)}
+.wire .port{fill:var(--panel2);stroke:var(--muted)}.wire .lanp{stroke:var(--teal);stroke-width:2}.wire .usbp{stroke:var(--gold);stroke-width:2}
+.wire .w{fill:none;stroke-width:4}.wire .lan{stroke:var(--teal)}.wire .usb{stroke:var(--gold)}.wire .pwr,.wire .wifi{stroke:var(--muted);stroke-dasharray:5 4;stroke-width:3}.wire .snd{stroke:var(--text)}
+.join{text-align:center}.join h2{justify-content:center}.join div{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+footer{text-align:center;font-size:12px;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.need{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;list-style:none;padding:0;margin:0 0 16px}.need li{margin:0;border:1px solid var(--line);border-radius:99px;padding:4px 11px;font-size:13px;background:var(--panel)}
+body[data-mode=solo] .need .only-dual,body:not([data-mode=solo]) .need .only-solo{display:none}
+@media(max-width:600px){.intro{padding-top:4px}.intro>p:not(.warn){display:none}.mode button{padding:6px}section{padding:18px 0;margin-top:12px}.fw{padding:12px;gap:6px}.fw h3{font-size:22px}}
+@media(max-width:600px){.flow{gap:6px}.flow li{display:grid;grid-template-columns:28px 1fr;align-items:center;padding:10px 12px}.flow li::before{font-size:22px;grid-row:span 2}.flow li>*{grid-column:2}}
