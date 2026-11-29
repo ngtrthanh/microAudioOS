@@ -37,7 +37,7 @@ code,pre{font:12.5px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 details,.task{margin-top:12px}summary{cursor:pointer;color:var(--gold);min-height:28px}
 li{margin:8px 0}
 .cmd{display:flex;gap:8px;align-items:flex-start}.cmd pre{flex:1;min-width:0;margin:0;white-space:pre-wrap;background:var(--log);border:1px solid var(--line);border-radius:8px;padding:10px}
-table{border-collapse:collapse;width:100%;max-width:340px}th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;font-size:13px}
+.note{display:block;color:var(--muted)}
 .move{display:grid;gap:2px;background:var(--log);border-radius:8px;padding:8px 10px}.move i{color:var(--gold);font-style:normal;font-weight:700}
 figure{margin:0}figcaption{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;font-size:13px;color:var(--muted);margin-top:10px}
 .k::before{content:"";display:inline-block;width:20px;border-top:4px solid;margin-right:6px;vertical-align:middle}.k.lan::before{border-color:var(--teal)}.k.usb::before{border-color:var(--gold)}.k.pwr::before{border-top-style:dashed;border-color:var(--muted)}
