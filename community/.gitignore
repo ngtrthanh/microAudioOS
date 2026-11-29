@@ -6,3 +6,5 @@ node_modules/
 *.sqlite
 public/audio/*.wav
 public/audio/manifest.json
+
+wrangler.worker.json
