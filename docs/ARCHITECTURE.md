@@ -1,5 +1,5 @@
 # Architecture and decisions
-A (Pi 4/5): library, FLAC decoding, eventual UI/MPD integration. B (CM4): small Linux, Ethernet, RAM, ALSA hw, USB DAC. PCM transport uses SSH instead of inventing a protocol for v0.1. Whole-track transfer and SHA256 verification occur before ALSA starts; TCP/SSH control and unrelated LAN traffic may still occur during playback. Dedicated wired Ethernet, no WAN exposure. Baseline and Buildroot use same receiver to isolate OS effects.
+A (CM4, dual-LAN carrier): library, web UI, FLAC decoding. B (Pi 4/5): small Linux, Ethernet, RAM, ALSA hw, USB DAC. Topology: router - A - B - DAC. PCM transport uses SSH instead of inventing a protocol for v0.1. Whole-track transfer and SHA256 verification occur before ALSA starts; TCP/SSH control and unrelated LAN traffic may still occur during playback. Dedicated wired Ethernet, no WAN exposure. Baseline and Buildroot use same receiver to isolate OS effects.
 ## Roadmap
 v0.1: stock baseline, Buildroot starter, 128 MiB cap, manual format verification.
 v0.2: C ALSA engine requiring exact rate/channel/format; sample-level tests and capture; bounded ring/dual buffer; controlled XRUN reporting, stop and queue. Non-root least-privilege Buildroot endpoint; image update and rollback.
