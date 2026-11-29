@@ -29,3 +29,9 @@ PR1 author reports host Go/race, smoke, PCM tests, three Buildroot config stages
 - EL-006: log markers can split across arbitrary pipe chunks; parse complete lines, not the last entire buffer. Added regression test.
 - EL-007: tagged disc order precedes folder name order within metadata album groups. Added CD 1/2/10 regression.
 - No new hardware or CI result is claimed by this commit. Read the PR run before merging. Stop/pause/seek/gapless, provisioning and production security remain open.
+
+## EL-011 — ITW: research before inventing the wheel (owner feedback)
+- Root cause: implementation started before a sufficiently broad market, architecture and reuse survey. Existing piCorePlayer RAM-root, MPD/myMPD transport/UI, and Euphony caching/profile designs were investigated too late. This increases duplicated work and late architectural reversals; it does not prove that every custom component was unnecessary.
+- Gate 0 before any major feature or subsystem: problem and acceptance criteria; at least three credible alternatives when available (include FOSS); primary-source evidence and comparable benchmark; maintenance, license, security, resource and lifecycle cost; ADR choosing Adopt/Adapt/Build/Buy/Defer. A timeboxed spike is allowed before the decision. Document exceptions and review them. Reopen when new evidence changes the decision.
+- Mandatory engineering review: compare existing component vs custom on the same representative workload; unknown evidence stays unknown. No claims about sound or performance from marketing alone. See [COMPETITIVE-BENCHMARK.md](COMPETITIVE-BENCHMARK.md).
+- Generalize to other engineering projects through AppGate's proposed intake/design research gate; do not change an existing assessment rubric or version silently.
