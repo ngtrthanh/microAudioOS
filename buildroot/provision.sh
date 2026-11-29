@@ -1,6 +1,7 @@
 #!/bin/sh
 # First-boot provisioning through the FAT boot partition (editable on any PC).
 #   A creates its own key and publishes maos-id_ed25519.pub; imports maos-known_hosts
+#   A forgets the web login choice when maos-reset-login exists
 #   B imports maos-authorized_keys and publishes maos-host.pub
 # The partition stays read-only unless something has to be written.
 [ "${1:-}" = start ] || exit 0
@@ -54,6 +55,10 @@ if [ "$role" = B ]; then
  dropbearkey -y -f "$key" | grep '^Fingerprint' || true
  if [ -n "$pub" ]; then publish maos-host.pub "10.77.0.2 ${pub% *}"; fi
 else
+ # Forget the web login choice; the next visitor chooses again.
+ if [ -n "$boot" ] && [ -e "$boot/maos-reset-login" ]; then
+  rm -f "$r/root/.maos-ui/auth.json" && applied maos-reset-login
+ fi
  # The private key is created here and never leaves A.
  key=$ssh/id_ed25519
  if [ ! -s "$key" ]; then

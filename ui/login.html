@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>μ Audio OS — Đăng nhập</title>
+<style>
+:root{--bg:#0c0e11;--panel:#13171c;--line:#2b323c;--text:#edf0f3;--muted:#a2acb8;--gold:#d7bc8a}*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:440px;margin:auto;padding:28px 18px}h1{font-size:26px;margin:0 0 4px}.logo{color:var(--gold);font-weight:700}p{color:var(--muted);margin:6px 0 16px}button,input{font:inherit;color:var(--text);border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:12px 14px;width:100%}button{cursor:pointer}button:hover{border-color:var(--gold)}button:focus-visible,input:focus-visible{outline:2px solid #83d2bc;outline-offset:2px}.choice{text-align:left;margin-bottom:12px;padding:16px}.choice b{display:block;font-size:18px}.choice span{color:var(--muted);font-size:14px}.best{border:2px solid var(--gold)}.go{background:var(--gold);color:#191816;border-color:var(--gold);font-weight:700;margin-top:14px}label{display:block;margin:12px 0 4px;color:var(--muted);font-size:14px}.row{display:flex;gap:8px}.row button{width:auto;white-space:nowrap}.err{color:#ea8585}
+</style></head>
+<body><main><div class="logo">μ Audio OS</div>
+<section id="choose" hidden><h1>Chọn cách đăng nhập</h1><p>Chỉ hỏi một lần.</p>
+<button type="button" class="choice best" data-mode="strong"><b>Mật khẩu mạnh</b><span>Máy tự tạo, trình duyệt lưu giúp bạn.</span></button>
+<button type="button" class="choice" data-mode="pin"><b>PIN 0000</b><span>Dễ nhớ. Ai trong mạng cũng đoán được.</span></button>
+<button type="button" class="choice" data-mode="none"><b>Không mật khẩu</b><span>Ai trong mạng nhà cũng điều khiển và chép file được.</span></button></section>
+<section id="signin" hidden><h1 id="heading">Đăng nhập</h1><p id="hint"></p>
+<form method="post" action="/login"><label for="username">Tên</label><input id="username" name="username" value="maos" autocomplete="username" required>
+<label for="password">Mật khẩu</label><div class="row"><input id="password" name="password" type="password" autocomplete="current-password" required><button type="button" id="reveal">Hiện</button></div>
+<button type="submit" class="go" id="go">Vào nghe nhạc</button></form></section>
+<p id="status" class="err" role="status"></p></main>
+<script>
+const $=id=>document.getElementById(id);
+function reveal(on){$("password").type=on?"text":"password";$("reveal").textContent=on?"Ẩn":"Hiện"}
+$("reveal").onclick=()=>reveal($("password").type==="password");
+async function choose(mode){
+ document.querySelectorAll("[data-mode]").forEach(b=>b.disabled=true);
+ try{
+  const r=await fetch("/api/setup",{method:"POST",headers:{"Content-Type":"application/json","X-MAOS":"1"},body:JSON.stringify({Mode:mode})});
+  if(r.status===409){location.replace("/login");return}
+  const j=await r.json();if(!r.ok)throw Error(j.error||"Lỗi");
+  if(j.Mode==="none"){location.replace("/");return}
+  $("choose").hidden=true;$("signin").hidden=false;
+  $("password").value=j.Password;$("password").autocomplete="new-password";reveal(true);
+  $("heading").textContent=j.Mode==="strong"?"Lưu mật khẩu":"PIN của bạn: 0000";
+  $("hint").textContent=j.Mode==="strong"?"Bấm nút dưới, rồi chọn Lưu khi trình duyệt hỏi. Nên ghi lại để dùng trên máy khác.":"Tên: maos. Dùng khi mở trên máy khác.";
+  $("go").textContent=j.Mode==="strong"?"Lưu và vào nghe nhạc":"Vào nghe nhạc";
+ }catch(e){$("status").textContent=e.message;document.querySelectorAll("[data-mode]").forEach(b=>b.disabled=false)}
+}
+document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>choose(b.dataset.mode));
+// The same page serves first run and sign-in; ask the box which one applies.
+if(location.pathname==="/login"){$("signin").hidden=false;if(location.search.includes("error"))$("status").textContent="Sai tên hoặc mật khẩu."}
+else $("choose").hidden=false;
+</script></body></html>

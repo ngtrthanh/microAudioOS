@@ -43,6 +43,12 @@ cmp -s "$t/a/boot/maos-id_ed25519.pub" "$t/a/root/.ssh/id_ed25519.pub" || fail "
 first=$(cat "$t/a/boot/maos-id_ed25519.pub"); run a
 [ "$(cat "$t/a/boot/maos-id_ed25519.pub")" = "$first" ] || fail "key changed on reboot"
 
+mkdir -p "$t/a/root/.maos-ui"; echo '{}' > "$t/a/root/.maos-ui/auth.json"; run a
+[ -e "$t/a/root/.maos-ui/auth.json" ] || fail "login forgotten without request"
+: > "$t/a/boot/maos-reset-login"; run a
+[ ! -e "$t/a/root/.maos-ui/auth.json" ] || fail "login reset"
+[ ! -e "$t/a/boot/maos-reset-login" ] || fail "reset repeats every boot"
+
 music() { : > "$t/mount.log"; PATH="$t/bin:$PATH" BLKID_OUT="$t/blk" MOUNT_LOG="$t/mount.log" MAOS_MUSIC="$t/music" MAOS_MUSIC_WAIT=0 sh "$root/buildroot/music-mount.sh" start; }
 echo '/dev/sda1: LABEL="MAOS-MUSIC" UUID="x" TYPE="ext4"' > "$t/blk"; music
 grep -q 'nosuid,nodev,noexec.* /dev/sda1 ' "$t/mount.log" || fail "music mount"

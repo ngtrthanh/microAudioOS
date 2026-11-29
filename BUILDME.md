@@ -102,4 +102,4 @@ go build -o maos-ui .
 ./maos-ui -listen 127.0.0.1:8080 -music /absolute/path/to/music -state ./local-state
 ```
 
-Open http://127.0.0.1:8080, username maos, password from local-state/token. CLI playback requires the installed player or a deliberate -player override. UI tests alone do not test hardware. See [FLASHME.md](FLASHME.md) and [PLAYME.md](PLAYME.md).
+Open http://127.0.0.1:8080; the first visit asks for a login option, saved in local-state/auth.json. CLI playback requires the installed player or a deliberate -player override. UI tests alone do not test hardware. See [FLASHME.md](FLASHME.md) and [PLAYME.md](PLAYME.md).
