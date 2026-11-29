@@ -29,3 +29,8 @@ PR1 author reports host Go/race, smoke, PCM tests, three Buildroot config stages
 - EL-006: log markers can split across arbitrary pipe chunks; parse complete lines, not the last entire buffer. Added regression test.
 - EL-007: tagged disc order precedes folder name order within metadata album groups. Added CD 1/2/10 regression.
 - No new hardware or CI result is claimed by this commit. Read the PR run before merging. Stop/pause/seek/gapless, provisioning and production security remain open.
+
+## Host-only improvement follow-up
+- EL-008: Queue row indexes become stale while playback consumes tracks. Require queue revision and track ID before removal, test mismatches and duplicates.
+- EL-009: Agent tooling must not reuse an admin credential. Default disabled, separate read-only route and credential, bounded tools, no redirect/proxy, no raw shell or file paths. Verify isolation through API tests and actual MCP SDK discovery/call.
+- EL-010: Persist collections atomically with bounded state; do not silently overwrite corrupt files, and avoid writes during active playback. Verify persistence, caps and idle policy.

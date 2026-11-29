@@ -1,4 +1,5 @@
 /* mAOS strict stereo PCM player. Native RIFF/WAVE PCM only. */
+#define _GNU_SOURCE
 #define _POSIX_C_SOURCE 200809L
 #include <stdint.h>
 #include <stdio.h>
@@ -9,6 +10,7 @@
 #include <sys/mman.h>
 #include <unistd.h>
 #include <errno.h>
+#include <sched.h>
 #ifndef MAOS_INSPECT_ONLY
 #include <alsa/asoundlib.h>
 #endif
@@ -47,9 +49,27 @@ static int parse(const uint8_t *p,size_t n,Wave *w){
  if(w->bits==32&&w->valid==24){for(size_t i=0;i<w->bytes;i+=4)if(w->data[i])return bad("nonzero padding in 24-in-32 PCM");}
  return 0;
 }
+typedef struct { unsigned period,buffer; int cpu; } Profile;
+static int profile(const char *name,Profile *p){
+ p->period=125000;p->buffer=500000;p->cpu=-1;
+ if(!strcmp(name,"balanced"))return 0;
+ if(strcmp(name,"quiet")&&strcmp(name,"pinned"))return bad("unknown playback profile");
+ p->period=250000;p->buffer=1000000;
+ if(!strcmp(name,"pinned")){
+  cpu_set_t allowed;CPU_ZERO(&allowed);
+  if(sched_getaffinity(0,sizeof(allowed),&allowed))return bad("cannot read CPU affinity");
+  int count=CPU_COUNT(&allowed);
+  if(count<2)return bad("pinned profile needs at least two allowed CPUs");
+  for(int i=CPU_SETSIZE-1;i>=0;i--)if(CPU_ISSET(i,&allowed)){p->cpu=i;break;}
+ }
+ return 0;
+}
 #ifndef MAOS_INSPECT_ONLY
-static int play(const char *dev,const Wave *w){
- snd_pcm_t *pcm=NULL;snd_pcm_hw_params_t *hw=NULL;int rc=-1,err;unsigned actual,channels,period=125000,buffer=500000;int dir=0; snd_pcm_format_t got;
+static int play(const char *dev,const Wave *w,const char *name){
+ Profile p;if(profile(name,&p))return -1;
+ if(p.cpu>=0){cpu_set_t set;CPU_ZERO(&set);CPU_SET(p.cpu,&set);if(sched_setaffinity(0,sizeof(set),&set))return bad("cannot apply playback CPU affinity");}
+
+ snd_pcm_t *pcm=NULL;snd_pcm_hw_params_t *hw=NULL;int rc=-1,err;unsigned actual,channels,period=p.period,buffer=p.buffer;int dir=0; snd_pcm_format_t got;
  snd_pcm_format_t format=w->bits==16?SND_PCM_FORMAT_S16_LE:w->bits==24?SND_PCM_FORMAT_S24_3LE:SND_PCM_FORMAT_S32_LE;
  int repack=0;
  #define ALSA(x) do{err=(x);if(err<0){fprintf(stderr,"mAOS ALSA: %s: %s\n",#x,snd_strerror(err));goto done;}}while(0)
@@ -73,6 +93,9 @@ static int play(const char *dev,const Wave *w){
  ALSA(snd_pcm_hw_params_get_format(hw,&got));
  int sbits=snd_pcm_hw_params_get_sbits(hw);
  if(sbits<(int)w->valid||actual!=w->rate||channels!=w->channels||got!=format){bad("negotiated hardware parameters mismatch");goto done;}
+ ALSA(snd_pcm_hw_params_get_period_time(hw,&period,&dir));
+ ALSA(snd_pcm_hw_params_get_buffer_time(hw,&buffer,&dir));
+ fprintf(stderr,"mAOS profile=%s period_us=%u buffer_us=%u pinned_cpu=%d\n",name,period,buffer,p.cpu);
  fprintf(stderr,"mAOS hardware PCM rate=%u channels=%u format=%s source_valid_bits=%u repack=%d\n",actual,channels,snd_pcm_format_name(got),w->valid,repack);
  const size_t frames=w->bytes/w->align;size_t offset=0;uint8_t converted[4096*8];
  while(offset<frames){
@@ -90,8 +113,9 @@ static int play(const char *dev,const Wave *w){
 }
 #endif
 int main(int argc,char **argv){
+ if(argc==3&&!strcmp(argv[1],"--profile-info")){Profile p;if(profile(argv[2],&p))return 1;printf("profile=%s period_us=%u buffer_us=%u candidate_cpu=%d\n",argv[2],p.period,p.buffer,p.cpu);return 0;}
  int inspect=argc==3&&!strcmp(argv[1],"--inspect");
- if(argc!=3){fprintf(stderr,"usage: %s --inspect FILE | hw:ID FILE\n",argv[0]);return 2;}
+ if(argc!=3&&argc!=4){fprintf(stderr,"usage: %s --inspect FILE | --profile-info NAME | hw:ID FILE [balanced|quiet|pinned]\n",argv[0]);return 2;}
 #ifdef MAOS_INSPECT_ONLY
  if(!inspect)return 2;
 #endif
@@ -101,7 +125,7 @@ int main(int argc,char **argv){
  Wave w;int rc=parse(p,n,&w);
  if(!rc){if(inspect)printf("PCM rate=%u channels=%u bits=%u valid=%u frames=%zu\n",w.rate,w.channels,w.bits,w.valid,w.bytes/w.align);
 #ifndef MAOS_INSPECT_ONLY
- else rc=play(argv[1],&w);
+ else rc=play(argv[1],&w,argc==4?argv[3]:"balanced");
 #endif
  }
  munmap(p,n);return rc?1:0;

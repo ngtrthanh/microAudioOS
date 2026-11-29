@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Strict PCM parser acceptance; does not access a DAC."""
+import os
 import pathlib
 import struct
 import subprocess
@@ -67,3 +68,18 @@ with tempfile.TemporaryDirectory() as temp:
             raise AssertionError('missing decoded data')
         check(f'FLAC {bits}-bit roundtrip', blob, True, f'bits={bits} valid={bits} frames=3')
     print(f'{passed} PCM cases passed; no ALSA hardware exercised')
+
+# Profile policy validation without opening ALSA.
+for name,period,buffer in (("balanced",125000,500000),("quiet",250000,1000000)):
+    r=subprocess.run([binary,"--profile-info",name],capture_output=True,text=True,timeout=5)
+    assert r.returncode==0 and f"period_us={period} buffer_us={buffer} candidate_cpu=-1" in r.stdout,r
+    print("profile",name,"PASS")
+r=subprocess.run([binary,"--profile-info","invalid"],capture_output=True,timeout=5)
+assert r.returncode!=0
+r=subprocess.run([binary,"--profile-info","pinned"],capture_output=True,text=True,timeout=5)
+allowed=os.sched_getaffinity(0)
+if len(allowed)>=2:
+    assert r.returncode==0 and f"candidate_cpu={max(allowed)}" in r.stdout,r
+else:
+    assert r.returncode!=0,r
+print("profile pinned policy PASS (no affinity applied to audio hardware)")

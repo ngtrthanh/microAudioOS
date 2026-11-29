@@ -52,3 +52,7 @@ Use the upstream references already linked in docs. Original UI design, no copyi
 ## v1.0 release gate
 
 P0 findings closed; reproducible three-board build (or clearly narrowed supported hardware); confirmed boot and playback on actual Pi4/Pi5/CM4 and DS-10 EVO; reliable stop and queue recovery; supported sample formats and 72-hour soak with observed errors recorded; explicit security model; real-browser UI test; repeatable measurement protocol; no invented quality or completion claims. If not met, publish only an experimental candidate with limitations.
+
+## Agent and collection review
+
+Review docs/AGENT-MCP.md, ui/agent.go, ui/collection.go, and agent/. Independent opt-in agent credential must never allow UI writes; no redirects, no proxies, bounded result, no shell. Test MCP discovery/call with SDK and read-only HTTP. Favorites are idle-only and history writes between completed tracks. Test corrupt state, stale queue mutation, data loss, and browser behavior. MCP on the external agent workstation only; no polling on B.

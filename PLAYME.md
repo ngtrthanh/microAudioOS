@@ -53,6 +53,10 @@ Save the target first (device may be blank), then probe while idle to discover t
 4. Now Playing → Focus view for artwork; choose among six skins under Audio setup. Quiet display reduces decorative animation and polling on A, not an audio tuning guarantee.
 5. Clear upcoming / Finish track clears queued tracks only; the current song continues. Pause, seek, instant stop and gapless are not implemented. For an unexpected loud signal use the amplifier/DAC physical mute or volume control immediately.
 
+## My collection
+
+Save or unsave tracks while idle; select My collection to view favorites and up to 500 completed playback sessions, newest first. History records successful player exits, not DAC verification. The collection is stored atomically in collection.json under the Box A private state directory. A damaged collection file is not silently overwritten; correct or restore it locally and restart. A stale queue removal is rejected and the UI refreshes.
+
 ## 4. CLI playback
 
 From A console, while UI playback is idle:
