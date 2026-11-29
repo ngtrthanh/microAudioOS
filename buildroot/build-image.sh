@@ -60,7 +60,7 @@ fi
 setcfg BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES "\"$fragments\""
 setcfg BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES "\"$root/buildroot/busybox.fragment\""
 if [[ $role == A ]]; then
- for key in BR2_PACKAGE_BASH BR2_PACKAGE_FLAC BR2_PACKAGE_OPENSSH BR2_PACKAGE_OPENSSH_CLIENT; do setcfg "$key" y; required+=("$key"); done
+ for key in BR2_PACKAGE_BASH BR2_PACKAGE_FLAC BR2_PACKAGE_OPENSSH BR2_PACKAGE_OPENSSH_CLIENT BR2_PACKAGE_E2FSPROGS; do setcfg "$key" y; required+=("$key"); done
  setcfg BR2_PACKAGE_OPENSSH_SERVER n
  install -m 755 "$root/scripts/play.sh" "$overlay/usr/local/bin/microaudio-play"
  command -v go >/dev/null || { echo "Go compiler required for Box A UI"; exit 1; }
@@ -111,7 +111,7 @@ require_target_command(){
 }
 for cmd in sh awk basename cat df grep head id mkdir mount rm sha256sum sleep timeout wc ip readlink aplay tr sed sync umount; do require_target_command "$cmd"; done
 if [[ $role == A ]]; then
- for cmd in bash mktemp rmdir tr flac ssh ssh-keygen start-stop-daemon udhcpc blkid; do require_target_command "$cmd"; done
+ for cmd in bash mktemp rmdir tr flac ssh ssh-keygen start-stop-daemon udhcpc blkid mke2fs mkfs.ext4; do require_target_command "$cmd"; done
 else
  for cmd in dropbear dropbearkey; do require_target_command "$cmd"; done
 fi

@@ -4,8 +4,9 @@
 target=${MAOS_MUSIC:-/mnt/music}
 n=0
 while :; do
- line=$(blkid | grep 'LABEL="MAOS-MUSIC"')
- [ -n "$line" ] || [ "$n" -ge "${MAOS_MUSIC_WAIT:-8}" ] && break
+ # The leading space excludes PARTLABEL= from util-linux blkid.
+ line=$(blkid | grep ' LABEL="MAOS-MUSIC"')
+ [ -n "$line" ] || [ "$n" -ge "${MAOS_MUSIC_WAIT:-15}" ] && break
  sleep 1; n=$((n+1))
 done
 [ -n "$line" ] || { echo "mAOS: no disk labelled MAOS-MUSIC" >&2; exit 0; }

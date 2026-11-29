@@ -10,8 +10,8 @@ if [ "$1" = -y ]; then printf 'Public key portion is:\nssh-ed25519 AAAAHOST root
 M
 cat > "$t/bin/ssh-keygen" <<'M'
 #!/bin/sh
-for a in "$@"; do f=$a; done
-grep -q GOODKEY "$f" && echo "ssh-ed25519 AAAAA"
+mode=$1; for a in "$@"; do f=$a; done
+if [ "$mode" = -y ]; then cat "$f.pub"; else echo PRIVATE > "$f"; echo "ssh-ed25519 AAAA$$ maos-box-a" > "$f.pub"; fi
 M
 cat > "$t/bin/blkid" <<'M'
 #!/bin/sh
@@ -29,18 +29,23 @@ run b >/dev/null
 [ "$(cat "$t/b/root/.ssh/authorized_keys")" = 'ssh-ed25519 AAAAC3 me@pc' ] || fail "B key import"
 [ ! -L "$t/b/etc/dropbear" ] && [ -s "$t/b/etc/dropbear/dropbear_ed25519_host_key" ] || fail "host key"
 [ "$(cat "$t/b/boot/maos-host.pub")" = '10.77.0.2 ssh-ed25519 AAAAHOST' ] || fail "known_hosts line"
+[ -e "$t/b/boot/maos-authorized_keys.applied" ] && [ ! -e "$t/b/boot/maos-authorized_keys" ] || fail "import not marked"
+echo 'ssh-ed25519 LOCAL' > "$t/b/root/.ssh/authorized_keys"; run b >/dev/null
+grep -q LOCAL "$t/b/root/.ssh/authorized_keys" || fail "reboot overwrote local edit"
 echo 'command="x" ssh-rsa AAAA' > "$t/b/boot/maos-authorized_keys"; run b >/dev/null 2>&1
-grep -q AAAAC3 "$t/b/root/.ssh/authorized_keys" || fail "bad key replaced good one"
+grep -q LOCAL "$t/b/root/.ssh/authorized_keys" || fail "bad key replaced good one"
 
-setup a A; echo GOODKEY > "$t/a/boot/maos-id_ed25519"; echo '10.77.0.2 ssh-ed25519 AAAAHOST' > "$t/a/boot/maos-known_hosts"; run a
-[ -s "$t/a/root/.ssh/id_ed25519" ] && [ ! -e "$t/a/boot/maos-id_ed25519" ] || fail "A key import"
+setup a A; echo '10.77.0.2 ssh-ed25519 AAAAHOST' > "$t/a/boot/maos-known_hosts"; run a
+[ -s "$t/a/root/.ssh/id_ed25519" ] || fail "A key generation"
+cmp -s "$t/a/boot/maos-id_ed25519.pub" "$t/a/root/.ssh/id_ed25519.pub" || fail "A public key published"
+[ ! -e "$t/a/boot/maos-id_ed25519" ] || fail "private key on card"
 [ -s "$t/a/root/.ssh/known_hosts" ] || fail "known_hosts"
-echo BAD > "$t/a/boot/maos-id_ed25519"; run a 2>/dev/null
-grep -q GOODKEY "$t/a/root/.ssh/id_ed25519" && [ -e "$t/a/boot/maos-id_ed25519" ] || fail "bad private key"
+first=$(cat "$t/a/boot/maos-id_ed25519.pub"); run a
+[ "$(cat "$t/a/boot/maos-id_ed25519.pub")" = "$first" ] || fail "key changed on reboot"
 
 music() { : > "$t/mount.log"; PATH="$t/bin:$PATH" BLKID_OUT="$t/blk" MOUNT_LOG="$t/mount.log" MAOS_MUSIC="$t/music" MAOS_MUSIC_WAIT=0 sh "$root/buildroot/music-mount.sh" start; }
 echo '/dev/sda1: LABEL="MAOS-MUSIC" UUID="x" TYPE="ext4"' > "$t/blk"; music
 grep -q 'nosuid,nodev,noexec.* /dev/sda1 ' "$t/mount.log" || fail "music mount"
-echo '/dev/sda1: LABEL="OTHER"' > "$t/blk"; music 2>/dev/null; [ ! -s "$t/mount.log" ] || fail "mounted wrong disk"
+echo '/dev/sda1: LABEL="OTHER" PARTLABEL="MAOS-MUSIC"' > "$t/blk"; music 2>/dev/null; [ ! -s "$t/mount.log" ] || fail "mounted wrong disk"
 printf '/dev/sda1: LABEL="MAOS-MUSIC"\n/dev/sdb1: LABEL="MAOS-MUSIC"\n' > "$t/blk"; if music 2>/dev/null; then fail "ambiguous label"; fi
 echo "provisioning test PASS (mock only)"
