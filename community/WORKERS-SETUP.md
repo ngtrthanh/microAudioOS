@@ -7,7 +7,7 @@ This is for the new "Set up your application" form with Build command, Deploy co
 | Project name | mu-audio-lab |
 | Build command | npm run build && node scripts/configure-worker.mjs |
 | Deploy command | npx wrangler@latest deploy --config wrangler.worker.json |
-| Enable Preview builds | OFF |
+| Enable Preview builds | OFF, or ON with the default `npx wrangler preview` (the preview has no database) |
 | Protect with Cloudflare Access | OFF (public community) |
 | Advanced settings > Path | community |
 | API token | Existing Workers Builds token if scoped to this account and deployment; D1 access as needed |
