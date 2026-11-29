@@ -33,16 +33,19 @@ As independent technical challenger, **I formally dissent from all three choices
 
 | Failure Mode | Mechanism in RC1 (`a611f38`) | Impact on Listener & Hardware |
 |---|---|---|
-| **1. Impossible Gapless Transitions** | `maos-pcm` drains and closes ALSA `hw:` at EOF; Box A only begins decoding Track $N+1$ after Track $N$'s SSH process exits. | 2–15+ seconds of dead silence between continuous album tracks (*Dark Side of the Moon*, operas, live jazz, classical movements). |
-| **2. Repeated USB UAC2 Clock Unlock & Relay Clicks** | `snd_pcm_close()` halts UAC2 isochronous packets between tracks even when Track $N$ and $N+1$ share the exact same sample rate/bit depth. | Asynchronous USB DACs (XMOS + AK4493 in DS-10 EVO) drop lock or cycle mute relays unnecessarily between movements. |
-| **3. Broken Memory Scaling (`/dev/shm` Bottleneck)** | Box A decodes full WAV into `/dev/shm` (50% RAM cap); `local` mode copies WAV a second time inside `/dev/shm` (`verify_maos_architecture.py`). | 1 GiB CM4 fails on >4.8 min of 24/96 (`local`) or >9.6 min of 24/96 (`remote`, even with an 8 GiB Box B!). 2 GiB CM4 `local` fails on a 25-min 24/96 symphony (`824 MiB` > `418 MiB`). |
-| **4. Brittle Cancellation (`STOP-DESIGN.md`)** | Killing `ssh` on A leaves `maos-pcm` orphaned on B; `STOP-DESIGN.md` spawns a second SSH login + `sleep 1` poll loop + PID file kill. | High stop latency (hundreds of ms to 5 s), no `PAUSE`, no `SEEK`, and abrupt process death without clean ALSA fade/drop semantics. |
+| **1. Impossible Gapless Transitions** | `maos-pcm` drains and closes ALSA `hw:` at EOF; Box A only begins decoding Track $N+1$ after Track $N$'s SSH process exits. | Guaranteed dead air between continuous album tracks (*Dark Side of the Moon*, operas, live jazz, classical movements); exact duration requires `D4` target measurement. |
+| **2. Unnecessary USB UAC2 Stream Teardown** | `snd_pcm_close()` halts UAC2 isochronous packets between tracks even when Track $N$ and $N+1$ share the exact same sample rate/bit depth. | Forces USB audio altset idle/re-open between movements; actual PLL/mute-relay behavior on the owner's Gold Note DS-10 EVO (USB bridge `VID:PID` currently `Unknown`) must be measured in `D4`. |
+| **3. Broken Memory Scaling (`/dev/shm` Bottleneck)** | Box A decodes full WAV into `/dev/shm` (default 50% visible RAM); `local` mode copies WAV a second time inside `/dev/shm` (`D2-source` + `D2-model` in `verify_maos_architecture.py`). | Modeled 1 GiB CM4 caps around `~158 MiB` (`local`) or `~316 MiB` (`remote` decode on A, regardless of Box B RAM); modeled 2 GiB CM4 `local` (`~418 MiB`) fails on a 25-min 24/96 symphony (`824 MiB`). |
+| **4. Brittle Cancellation (`STOP-DESIGN.md`)** | Killing `ssh` on A leaves `maos-pcm` orphaned on B; `STOP-DESIGN.md` spawns a second SSH login + `sleep 1` poll loop + PID file kill. | Multi-step remote kill latency, no `PAUSE`, no `SEEK`, and no `SIGTERM` handler in `pcm.c` for orderly ALSA `snd_pcm_drop()`. |
 
 ### How Industry Leaders Actually Solve RAM Playback + Network Isolation
 
 Every surveyed product that implements RAM playback *and* gapless continuity (**Euphony Stylus**, **Daphile**, **Innuos Sense**, **Audirvana Core**, **Aurender**) follows **two invariants**:
 1. **Persistent Local Output Authority:** A long-lived playback daemon on the DAC node holds `hw:` open continuously across same-rate track boundaries, switching `hw_params` *only* when sample rate or format changes (or on explicit `STOP` / idle timeout).
-2. **Asynchronous Double-Buffer / Track-$N+1$ RAM Prefetch:** Track $N$ is loaded into RAM Slot 0 (`memfd` or explicitly sized `tmpfs`) before playback starts (preserving **zero network/disk reads during Track $N$** when Track $N$ fits in Slot 0). Crucially, for gapless albums, Track $N+1$ is staged into RAM Slot 1 (either during a configurable pre-transition window or whole-album staging when `album_bytes <= ram_budget`, exactly like **Euphony Stylus's Song / Queue / Album RAM modes**!), and for extreme multi-hour tracks exceeding RAM (`> ram_budget`), the engine degrades gracefully to bounded large-chunk ring buffering rather than crashing and wiping the queue.
+2. **Explicit Separation of Full-Album Staging vs Background Track-$N+1$ Prefetch:**
+   - **Full-Album RAM Staging (`Euphony Album Mode`):** Stages all tracks of the queued album into RAM during the quiet interval *before* Track 1 begins—achieving **zero audio payload network/disk reads across the entire album** *and* gapless transitions whenever `album_bytes <= arena_budget`.
+   - **Double-Slot Track Prefetch:** Stages Track $N$ before play, and prefetches Track $N+1$ into Slot 1 ahead of EOF—preserving gapless continuity when an album exceeds RAM, while honestly recording **nonzero network/disk I/O during the prefetch window** (to be compared empirically against Full-Album Staging and Bounded Ring Streaming in `D4`, without claiming absolute zero traffic when prefetch is active).
+   - **Bounded Ring Fallback:** For multi-hour tracks exceeding RAM, degrades cleanly to a bounded ring buffer rather than failing and wiping the user's queue.
 
 ### Concrete Architectural Replacement (Two Credible Paths to Spike in Gate 0B/D4)
 
@@ -62,8 +65,8 @@ Every surveyed product that implements RAM playback *and* gapless continuity (**
 Gate 0B rightly recognized `piCorePlayer` as proof that an entire Raspberry Pi audio endpoint can run from RAM inside `<100 MB`. However, **conflating "RAM-root architecture" with "switching to Tiny Core's `.tcz` ecosystem" is a category error**:
 
 1. **Buildroot Already Builds Pure RAM-Root Appliances Natively (`BR2_TARGET_ROOTFS_CPIO_XZ=y`):**
-   - Adding `BR2_TARGET_ROOTFS_CPIO=y`, `BR2_TARGET_ROOTFS_CPIO_XZ=y`, and `initramfs rootfs.cpio.xz followkernel` in `config.txt` makes the Raspberry Pi bootloader load the entire Box B root filesystem directly into RAM (`rootfs` / `tmpfs`) from a **single read-only FAT32 partition**.
-   - Zero `.tcz` extension dependency chains, zero `/tmp/tcloop` symlink indirection, zero `mydata.tgz` shutdown-tarball race conditions, deterministic single-commit CI builds, and **100% power-cut immunity** on Box B.
+   - Adding `BR2_TARGET_ROOTFS_CPIO=y`, `BR2_TARGET_ROOTFS_CPIO_XZ=y` (with kernel `CONFIG_BLK_DEV_INITRD=y` and `CONFIG_RD_XZ=y`), and `initramfs rootfs.cpio.xz followkernel` in `config.txt` makes the Raspberry Pi bootloader load the entire Box B root filesystem directly into RAM (`rootfs` / `tmpfs`) from a **single read-only FAT32 partition**.
+   - Zero `.tcz` extension dependency chains, zero `/tmp/tcloop` symlink indirection, zero `mydata.tgz` shutdown-tarball race conditions, deterministic single-commit CI builds, and eliminates writable-rootfs mount corruption on ungraceful power loss (note: FAT32 boot media remains vulnerable only during explicit provisioning writes, which must be tested across power cycles).
 2. **If a Package-Managed RAM-Root Distro Is Wanted (e.g., to Pull Upstream `mpd`), `Alpine Linux diskless` (`myMPDos` Architecture) Beats `piCore` on Technical Merits:**
    - `piCore` ARM64 (`aarch64`) relies on a very small volunteer team packaging `.tcz` archives manually on forum threads (`tinycorelinux.net`), with sparse security advisories and lagging audio package versions (e.g., MPD and library dependencies often require custom `.tcz` compilation anyway).
    - **Alpine Linux `diskless` mode** (proven directly in audio by **`myMPDos`**) runs 100% from `tmpfs` RAM with SquashFS `modloop` kernel modules and `lbu` (`*.apkovl.tar.gz`) config overlays, while providing **official automated `aarch64` AND `x86_64` UEFI security-patched APK repositories** with current `mpd`, `alsa-utils`, `flac`, `dropbear`, and `linux-lts`/`linux-rpi` kernels!
@@ -83,11 +86,11 @@ Gate 0B rightly recognized `piCorePlayer` as proof that an entire Raspberry Pi a
 
 If mAOS only tests `CM4-direct` vs `CM4 (A) -> Pi4/Pi5 (B)` (`PLAYME.md` §7), any measured reduction in XRUNs or analog noise on `CM4 -> Pi5` **cannot be attributed to two-box network separation**, because USB host hardware changed simultaneously from `dwc2` to `RP1 xHCI`!
 
-**Mandatory 4-Way Matched Test Matrix on Gold Note DS-10 EVO:**
-1. **Control 0 (Network Native):** Box A UPnP/OpenHome (`MinimServer` or `upmpdcli`/HTTP) → Ethernet → **DS-10 EVO internal streamer** (zero USB cable).
-2. **Control 1 (Single-Box `xHCI`):** **Pi 4 or Pi 5 Standalone Direct** (`xHCI` USB → DS-10 EVO, music on separate USB3 port or RAM). *This tests "One box excellent" honestly!*
-3. **Experiment 2 (Two-Box Split):** **CM4 Dual-LAN (A)** → `10.77.0.0/24` → **Pi 4 or Pi 5 (B, RAM-root)** → `xHCI` USB → DS-10 EVO. *(Comparing #3 vs #2 isolates the true effect of two-box separation on identical `xHCI` + DAC hardware!)*
-4. **Diagnostic Only:** **CM4 Standalone Direct** (`dwc2` USB → DS-10 EVO) — qualify whether `dwc2` simultaneously handles USB SSD + 384 kHz UAC2 without XRUNs before marketing CM4 as a standalone USB DAC player.
+**Mandatory 4-Reference Test Design on Gold Note DS-10 EVO:**
+1. **Separate System Reference (Non-USB):** Box A UPnP/OpenHome **Media Server + Control Point** (e.g., `MinimServer` / `Gerbera` + OpenHome/UPnP control point; *not* `upmpdcli`, which is a renderer) → Ethernet → **DS-10 EVO internal streamer**. *(Note: Separate end-to-end system reference per `DAC-DS10-EVO.md`, not a controlled USB-topology variable.)*
+2. **Controlled Baseline (Single-Box `xHCI`):** **Pi 4 or Pi 5 Standalone Direct** (same board, same OS, same `xHCI` USB port, same rate/format → DS-10 EVO). *Tests "One box excellent" on matched hardware!*
+3. **Controlled Experiment (Two-Box Split):** **CM4 Dual-LAN (A)** → `10.77.0.0/24` → **same Pi 4 or Pi 5 (B, same OS & `xHCI` port)** → DS-10 EVO. *(Comparing #3 vs #2 isolates two-box separation without confounding `dwc2` vs `xHCI`!)*
+4. **Diagnostic Only:** **CM4 Standalone Direct** (`dwc2` USB → DS-10 EVO) — qualify whether `dwc2` simultaneously handles USB SSD + high-rate UAC2 without XRUNs before recommending CM4 for direct USB DAC output.
 
 ---
 

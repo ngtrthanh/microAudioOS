@@ -72,7 +72,7 @@ Comparing against all 26 benchmark products reveals **four high-value, 100% hone
 ## 5. ADR-AGY-007 — CFLO Closed-Loop Intelligence & MCP Architecture
 
 - **Decision Recommendation:** **ADOPT the 4-Pillar Honest Intelligence Scope** and **STRICTLY PROHIBIT Proxy-Metric Sound-Quality Scoring**:
-  1. **Lexicographic Hard Gates Only for Automatic Action:** `μBrain` may automatically reject/rollback a profile *only* on objective invariants: (a) sample/format integrity violation, (b) `xrun_count > 0`, (c) `temp_c >= 70 °C` or kernel `throttled != 0`, or (d) staging timeout / low RAM margin.
+  1. **Lexicographic Hard Gates Only for Automatic Action:** `μBrain` may automatically reject/rollback a profile *only* on objective invariants: (a) sample/format integrity violation, (b) `xrun_count > 0`, (c) hardware-spec thermal limit / kernel `throttled != 0`, or (d) staging timeout / low RAM margin.
   2. **Blinded Between-Track A/B Engine:** Build a deterministic **Blinded Profile Trial (`ABX`) mode** on Box A (equalizing inter-track switch time across profiles so timing cues don't leak the active profile!) as mAOS's killer scientific differentiator for `μ Audio Lab`.
   3. **Offline Provenance Scanner on Box A (Idle Only):** Verify FLAC `STREAMINFO` MD5, actual non-zero bit depth (`16-in-24` detection), and clipping sample counts when idle.
   4. **Extend Read-Only MCP (`μAgent`) with Session Ledger + Self-Signed TLS SPKI Pinning:** Keep `μAgent` strictly off Box B and read-only by default; add `/api/agent/sessions` and `/api/agent/capabilities` once target hardware `stream0` + `/proc/interrupts` snapshots are wired.

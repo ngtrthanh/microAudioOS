@@ -20,7 +20,7 @@ flowchart LR
   RING --> WIDEN["Lossless Container Adapter (1ch->2ch L=R; S16/S24_3LE -> S32_LE MSB-aligned)"]
   WIDEN --> ALSA["Persistent ALSA hw:CARD=ID,DEV=0 (No Plug/dmix/Resample)"]
   ALSA --> UAC2["Linux snd-usb-audio (UAC2 Async Implicit/Explicit Feedback)"]
-  UAC2 --> DAC["Gold Note DS-10 EVO (XMOS -> AK4493 Local Master Clock)"]
+  UAC2 --> DAC["Gold Note DS-10 EVO (USB Receiver Unknown -> AK4493 Local Clock)"]
 ```
 
 ---
@@ -30,8 +30,8 @@ flowchart LR
 | Technical Capability | mAOS `engine/pcm.c` (`a611f38`) | Headless `MPD 0.24/0.25` | `Squeezelite 2.0` | Persistent `maos-engine` Daemon (Proposed Adapt) | `HQPlayer Embedded` / `Audirvana Core` |
 |---|---|---|---|---|---|
 | **Process Model** | **One-shot CLI per track** (exits & closes `hw:` after every song!) | Persistent C++20 daemon (`TCP :6600` / UNIX socket) | Persistent C daemon (4 threads: slimproto, decode, process, output) | Persistent C11 daemon (~450 LoC, UNIX/TCP control socket) | Persistent C++ proprietary daemons |
-| **Gapless Same-Rate Continuity** | **Absent** (`snd_pcm_drain` + `snd_pcm_close` every track → multi-sec gap + DAC unlock) | **Native & Proven** (continuous ALSA `hw:` write across track boundary) | **Native & Proven** (continuous ring drain across track boundary) | **Supported** by draining Slot $N$ directly into Slot $N+1$ when `(rate, bits)` match | **Native** |
-| **Stop / Pause / Seek Latency** | **Absent** (no control channel; killing SSH orphans process) | **`<5 ms`** (`stop`, `pause`, `seekcur` commands; clean ALSA drop/pause) | **`<10 ms`** via SlimProto server | **`<5 ms`** via `poll()` between 4096-frame ALSA periods (`~10–90 ms`) + `snd_pcm_drop`/`pause` | **`<10 ms`** |
+| **Gapless Same-Rate Continuity** | **Absent** (`snd_pcm_drain` + `snd_pcm_close` every track → serial staging gap) | **Documented / Proven** (continuous ALSA `hw:` write across track boundary; verify in `D4`) | **Documented / Proven** (continuous ring drain across track boundary) | **Design Target:** drain Slot $N$ directly into Slot $N+1$ when `(rate, bits)` match | **Documented** |
+| **Stop / Pause / Seek Control** | **Absent** (no control channel; killing SSH orphans process) | **Low-latency socket** (`stop`, `pause`, `seekcur`; measure actual stop-to-silence in `D4`) | **Low-latency** via SlimProto server | **Design Target:** `poll()` between periods + `snd_pcm_drop`/`pause` (measure stop-to-silence in `D4`) | **Documented** |
 | **1-Channel Mono Master Support** | **BROKEN** (`w->channels != 2` hard-fails & wipes UI queue!) | **Supported** *(Caution: `auto_channels "no"` fails on stereo-only USB `hw:`! Needs channel dup check)* | **Supported** (duplicates `L=R` into stereo ALSA buffer) | **Trivial & Exact:** 6 lines of C (`out[2*i]=s; out[2*i+1]=s` when `w->channels==1` and `hw_channels==2`) | **Supported** |
 | **`S32_LE`-Only XMOS DAC Widening** | **Exact Unidirectional Widening** (`S16/S24 -> S32_LE` MSB shift; rejects narrowing `sbits < valid`) | **SUBTLE TRAP:** `auto_format "no"` handles `24->32` (`S24_P32`), **but rejects `16-bit` files if DAC exposes only `S32_LE`!** Setting `auto_format "yes"` allows widening *and* lossy narrowing! | **Exact Widening** (`output_alsa.c` packs internal 32-bit sample buffer to highest supported DAC format `S32_LE`/`S24_3LE`/`S16_LE`) | **Retains mAOS's Exact Unidirectional Widening** + adds `1ch->2ch` | **Exact Widening** |
 | **ALSA `mmap` Zero-Copy Support** | Uses `RW_INTERLEAVED` (`snd_pcm_writei` copy) | Optional `use_mmap "yes"` | Default `mmap` (`-a :::1`) with fallback to `writei` | Optional `snd_pcm_mmap_begin/commit` or `writei` | Supported |
@@ -44,10 +44,9 @@ Neither ChatGPT nor Claude flagged this hardware-software interaction:
 - Conversely, if `mpd.conf` enables `auto_format "yes"`, MPD permits lossless `S16 -> S32_LE` widening, **but** if a user ever connects a 16-bit-only vintage USB UAC1 DAC (e.g., PCM2704) and plays a 24-bit file, MPD will silently dither/truncate `24 -> 16` unless `μBrain` inspects `/proc/asound/card*/stream0` before playback and rejects narrowing!
 - **Engineering Lesson:** Even if headless `MPD` is adopted, **mAOS's Go control plane must still parse `/proc/asound/card*/stream0` (capability discovery) to enforce Invariant #2 ("widen-only, never silently narrow or resample")**!
 
-### Crucial Technical Finding on Linux `snd-usb-audio` Buffer Clamping (`D3` Verified)
-From `research/agy/results/verification_report.json`:
-- Under standard `1 MiB` (`1,048,576` B) ALSA USB ring buffer preallocation, `S32_LE` stereo maxes out at **`682,666 µs` at 192 kHz** and **`341,333 µs` at 384 kHz**.
-- Therefore, `engine/pcm.c`'s `quiet` and `pinned` profiles (`buffer = 1,000,000 µs`) **silently clamp** via `snd_pcm_hw_params_set_buffer_time_near` at 192 kHz and 384 kHz—collapsing `balanced` (500 ms) and `quiet` (1000 ms) to the **exact same `341.3 ms` buffer at 384 kHz** unless `/proc/asound/cardX/pcm0p/sub0/prealloc` is raised (e.g., `4096` KiB) or profile targets are expressed within hardware bounds!
+### Linux `6.12` `snd-usb-audio` Buffer Negotiation Note (Peer-Review Corrected)
+- In Linux `>= 5.19` / `6.12` (`sound/usb/pcm.c`, `lkml.iu.edu/2204.2/01219.html`, `sound/usb/stream.c`), `.buffer_bytes_max` is `INT_MAX` constrained dynamically by `SNDRV_PCM_HW_PARAM_BUFFER_TIME` (`<= 2,000,000 µs`) using `SNDRV_DMA_TYPE_VMALLOC` by default (`snd_usb_use_vmalloc=true`; a `512 KiB` scatter-gather cap applies only if `use_vmalloc=0`).
+- `RC1 engine/pcm.c:96-99` already reads back and logs negotiated `period_us` and `buffer_us`. Our initial `1 MiB` static-clamp assumption is retracted; actual achieved `period_us`/`buffer_us` across 44.1–384 kHz on the DS-10 EVO remains **`Unknown` pending `D4` target inspection** (since `snd_pcm_hw_params_set_buffer_time_near` succeeds even when hardware/URB constraints narrow the buffer).
 
 ---
 
@@ -77,10 +76,9 @@ From `research/agy/results/verification_report.json`:
 
 ## 5. Measured vs Unknown Constraints
 
-- **Verified (`D2`/`D3`):**
-  - `engine/pcm.c` rejects 1-channel mono WAVs (`w->channels != 2`), rejects `WAVEFORMATEXTENSIBLE` channel masks other than `0`/`3`, rejects non-zero LSB dither bytes in `24-in-32`, and closes ALSA `hw:` on every track.
-  - `ui/main.go` wipes `a.state.Queue` whenever a single track returns non-zero.
-  - Standard 1 MiB USB ALSA buffer clamps `1000 ms` requests at `>=192 kHz`.
+- **Verified (`D2-source` / `D2-model`):**
+  - `engine/pcm.c` rejects 1-channel mono WAVs (`w->channels != 2`) and closes ALSA `hw:` on every track (`pcm.c:110-111`). *(Note: `pcm.c` rejecting non-`FL|FR` channel masks and non-zero LSBs in `24-in-32` conforms to Microsoft's `WAVEFORMATEXTENSIBLE` spec; the bug is `ui/main.go:243` wiping `a.state.Queue` whenever an unsupported file is encountered.)*
+  - `engine/pcm.c:96-99` logs negotiated `period_us` and `buffer_us`; actual achieved values on DS-10 EVO remain `Unknown` pending `D4`.
 - **Unknown (`BLOCKED: Gold Note DS-10 EVO physical probe`):**
   - Exact `/proc/asound/card*/stream0` descriptor of the owner's Gold Note DS-10 EVO (supported altsets, `S16_LE`/`S24_3LE`/`S32_LE`, implicit vs explicit UAC2 feedback, USB `VID:PID` native DSD quirk status in Linux `6.12`).
   - Audible relay/mute behavior of DS-10 EVO on `snd_pcm_close` vs continuous `hw:` stream.

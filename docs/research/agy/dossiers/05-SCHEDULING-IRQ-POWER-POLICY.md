@@ -60,20 +60,20 @@ flowchart TD
 
 ## 4. Measured vs Unknown Constraints
 
-- **Verified (`D2`/`D3`):**
-  - `engine/pcm.c` `pinned` profile selects `max(allowed_cpus)` without checking `cpu_capacity`, SMT siblings, or evacuating background threads.
-  - `1000 ms` ALSA buffer clamps to `682.7 ms` (192 kHz) and `341.3 ms` (384 kHz) under 1 MiB USB prealloc.
+- **Verified (`D2-source`):**
+  - `engine/pcm.c` `pinned` profile is a process-only preset selecting `max(allowed_cpus)` without checking `cpu_capacity`, SMT siblings, or evacuating background threads.
+  - `engine/pcm.c:96-99` logs negotiated `period_us`/`buffer_us`; actual Linux `6.12` USB buffer negotiation on target hardware is `Unknown` pending `D4`.
 - **Unknown (`BLOCKED: hardware + APx555/oscilloscope`):**
-  - Whether `cgroup v2` exclusive core partitioning, fixed low `cpufreq` (`e.g., 1.0 GHz userspace/powersave` vs `ondemand`), or IRQ steering produces any statistically significant change in XRUN margin, board rail ripple, or Gold Note DS-10 EVO analog output spectrum.
+  - Whether `cgroup v2` exclusive core partitioning, fixed steady `cpufreq`, or IRQ steering produces any statistically significant change in XRUN margin, board rail ripple, or Gold Note DS-10 EVO analog output spectrum.
 
 ---
 
 ## 5. ADR-AGY-005 — Resource, Scheduling, IRQ & Thermal Policy
 
-- **Decision Recommendation:** **ADAPT mAOS Audio Profiles into Capability-Discovered, Cgroup-v2 Reversible Profiles with Hard Thermal Guardrails:**
-  1. **Keep `Balanced` (stock scheduler, stock IRQ, `ondemand`/`schedutil` governor) as Default.**
-  2. **Replace Naive `max_cpu` Pinning with `cgroup v2 cpuset` Partitioning:** Discover physical core topology via `/sys/devices/system/cpu/cpu*/topology/core_cpus_list` and `cpu_capacity`; in `Isolated Audio Core` profile, place housekeeping/SSH/UI on housekeeping cores and give the audio output thread an exclusive physical core (`cpuset.cpus.partition = root`), reversible **between tracks without rebooting**!
-  3. **Fix High-Rate Buffer Clamping:** Either raise `/proc/asound/card*/pcm0p/sub0/prealloc` to `4096` KiB during idle setup or define buffer profiles in frames/hardware-supported ms and log when clamped so `μBrain` never compares two identically clamped runs.
-  4. **Add Euphony-Inspired `Quiet Clock` Candidate (Between-Track Experiment Only):** Test fixed minimum sufficient frequency (e.g., `1.0 GHz` steady clock with zero frequency transitions during playback) vs `schedutil`, governed by a **Process-Lasso-style Thermal Watchdog** (`if temp >= 70 °C -> abort experiment & revert to Balanced`). Never disable kernel `thermal_zone` throttling or `cpusets` safety.
+- **Decision Recommendation:** **ADAPT mAOS Audio Profiles into Capability-Discovered, Cgroup-v2 Reversible Profiles with Hardware-Spec Thermal Guardrails (Tested After Baseline Playback Qualification):**
+  1. **Keep `Balanced` (stock scheduler, stock IRQ, default governor) as Default.**
+  2. **Upgrade Process-Only `max_cpu` to Optional `cgroup v2 cpuset` Partitioning:** Discover physical core topology via `/sys/devices/system/cpu/cpu*/topology/core_cpus_list` and `cpu_capacity`; in an experimental `Isolated Core` profile, place housekeeping/SSH/UI on housekeeping cores and give the audio output thread an exclusive physical core (`cpuset.cpus.partition = root`), reversible **between tracks without rebooting**.
+  3. **Verify Requested vs Achieved `buffer_us`/`period_us` on Target (`D4`):** Log and flag any discrepancy between requested profile times and achieved `hw_params` on the target kernel + DAC so `μBrain` never compares two identically negotiated runs.
+  4. **Add Euphony-Inspired Steady-Clock Candidate (Between-Track Experiment Only):** Test steady clock vs `schedutil`, governed by a **Process-Lasso-style Thermal Watchdog** using board-verified thermal/throttling thresholds (`vcgencmd get_throttled` / `/sys/class/thermal/` — calibrated from official Raspberry Pi specs rather than arbitrary magic numbers). Never disable kernel `thermal_zone` throttling.
 - **Counterargument:** "On a 500 ms buffered async USB DAC, CPU affinity and governors cannot affect analog output unless XRUNs occur." *Rebuttal:* That is **precisely why mAOS frames these as falsifiable `μBrain` A/B experiments (`docs/INTELLIGENCE.md`) rather than audiophile dogma!** Making profiles genuinely distinct (fixing the 384 kHz clamping bug and using real `cgroup v2` isolation instead of fake one-way `sched_setaffinity`) ensures the experiment actually tests the hypothesis cleanly.
 - **Next Validation Gate:** Verify `/sys/fs/cgroup/cpuset.*` exclusive partition creation & clean teardown on Linux `6.12`, plus `/proc/interrupts` delta verification on Pi 4 and Pi 5.
