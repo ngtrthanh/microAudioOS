@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Box A. Usage: play.sh user@host hw:CARD=DAC,DEV=0 track.flac
 set -euo pipefail
-[[ $# == 3 ]] || { echo "usage: $0 user@host hw:CARD=DAC,DEV=0 file.wav|file.flac" >&2; exit 2; }
-target=$1; device=$2; source=$3
+[[ $# == 3 || $# == 4 ]] || { echo "usage: $0 user@host hw:CARD=DAC,DEV=0 file.wav|file.flac" >&2; exit 2; }
+target=$1; device=$2; source=$3; profile=${4:-balanced}
+case "$profile" in balanced|quiet|pinned) ;; *) echo "invalid profile" >&2; exit 2;; esac
 [[ $target == local || $target =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || exit 2
 [[ $device =~ ^hw:[a-zA-Z0-9_=,.-]+$ ]] || exit 2
 [[ -f $source ]] || exit 2
@@ -38,8 +39,11 @@ esac
 size=$(wc -c < "$wav" | tr -d '[:space:]')
 (( size > 44 && size <= 2147483647 )) || { echo "WAV must be under 2 GiB and nonempty" >&2; exit 2; }
 hash=$(sha256sum < "$wav"); hash=${hash%% *}
+# Keep default compatible with older endpoints; nondefault presets require the new receiver.
+args=("$device" "$size" "$hash")
+[[ $profile == balanced ]] || args+=("$profile")
 if [[ $target == local ]]; then
-  /usr/local/bin/microaudio-receive "$device" "$size" "$hash" < "$wav"
+  /usr/local/bin/microaudio-receive "${args[@]}" < "$wav"
 else
-  ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=5 "$target" "/usr/local/bin/microaudio-receive $device $size $hash" < "$wav"
+  ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=5 "$target" "/usr/local/bin/microaudio-receive ${args[*]}" < "$wav"
 fi
