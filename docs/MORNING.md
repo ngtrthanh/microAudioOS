@@ -1,4 +1,5 @@
 # Morning trial — 29 November 2026 (ICT)
+> **Historical (v0.1).** Roles and build steps here are outdated: A is now the CM4 and B the Pi. Follow FLASHME.md.
 ## Gate 0: hardware and safe setup
 CM4 Lite boots microSD; eMMC CM4 needs carrier USB boot jumper/rpiboot on a host. Back up existing media. Use spare media; no destructive commands are automated. Pi 4/5 use Raspberry Pi OS Lite 64-bit. Connect wired LAN and DHCP. Start amplifier volume low. USB DAC assumed; for CM4 host port consult carrier documentation (often [cm4] dtoverlay=dwc2,dr_mode=host, or otg_mode=1, not both blindly). Confirm USB host and aplay -l.
 ## Gate 1: baseline, target 08:00–09:00

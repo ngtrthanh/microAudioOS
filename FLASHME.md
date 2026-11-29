@@ -51,6 +51,28 @@ Open http://BOX_A_IP:8080 from tablet/phone/desktop; username maos, password is 
 
 ## 5. Pair B (only separated mode)
 
+### Without a console (recommended)
+
+Files go on the FAT boot partition of each card (visible on Windows; CM4 eMMC needs rpiboot). A creates its own key; the private key stays on A. Only public keys are copied.
+
+1. Boot A once, power it off, and copy `maos-id_ed25519.pub` from its boot partition.
+2. Card B: save that file as `maos-authorized_keys`. Boot B once, power it off, and copy `maos-host.pub` from its card.
+3. Card A: save `maos-host.pub` as `maos-known_hosts`. Boot A.
+
+Imported files are renamed to `*.applied`, so later console edits are kept. To re-pair, copy a new file under the original name. Anyone who can write to a card can change these keys; keep the cards under your control.
+
+### Music disk on A
+
+At boot, A mounts the ext4 filesystem labelled `MAOS-MUSIC` at `/mnt/music`, read-write so the UI can import. Windows cannot create ext4. To prepare an **empty** disk, connect it to A, identify it with `cat /proc/partitions`, then run:
+
+```sh
+mke2fs -t ext4 -L MAOS-MUSIC /dev/sdXN   # ERASES that partition
+```
+
+Check the device name twice. Nothing is formatted or relabelled automatically. Reboot A afterwards.
+
+### Manual alternative
+
 On A console generate an SSH key if one does not exist (do not overwrite an existing key):
 
 ```sh

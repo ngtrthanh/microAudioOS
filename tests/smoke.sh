@@ -7,6 +7,7 @@ bash -n "$root/scripts/play.sh"
 grep -qx 'CONFIG_TIMEOUT=y' "$root/buildroot/busybox.fragment"
 grep -q 'busybox.fragment' "$root/buildroot/build-image.sh"
 bash -n "$root/buildroot/build-cm4.sh"
+sh "$root/tests/test_provision.sh"
 if sh "$root/scripts/receive.sh" default 50 0000; then echo "invalid device accepted"; exit 1; fi
 if sh "$root/scripts/receive.sh" hw:0 99999999999 0000; then echo "oversize accepted"; exit 1; fi
 if sh "$root/scripts/receive.sh" hw:0 50 not-a-hash; then echo "bad hash accepted"; exit 1; fi

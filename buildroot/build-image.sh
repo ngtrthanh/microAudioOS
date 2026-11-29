@@ -44,6 +44,7 @@ INIT
 chmod 755 "$overlay/etc/init.d/S05maos"
 install -m 755 "$root/buildroot/netsetup.sh" "$overlay/etc/init.d/S41maosnet"
 printf '%s\n' "$role" > "$overlay/etc/maos-role"
+install -m 755 "$root/buildroot/provision.sh" "$overlay/etc/init.d/S45maosprovision"
 required=()
 # Both boards support direct ALSA USB playback.
 for key in BR2_PACKAGE_ALSA_LIB BR2_PACKAGE_ALSA_UTILS BR2_PACKAGE_ALSA_UTILS_APLAY; do setcfg "$key" y; required+=("$key"); done
@@ -59,12 +60,13 @@ fi
 setcfg BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES "\"$fragments\""
 setcfg BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES "\"$root/buildroot/busybox.fragment\""
 if [[ $role == A ]]; then
- for key in BR2_PACKAGE_BASH BR2_PACKAGE_FLAC BR2_PACKAGE_OPENSSH BR2_PACKAGE_OPENSSH_CLIENT; do setcfg "$key" y; required+=("$key"); done
+ for key in BR2_PACKAGE_BASH BR2_PACKAGE_FLAC BR2_PACKAGE_OPENSSH BR2_PACKAGE_OPENSSH_CLIENT BR2_PACKAGE_E2FSPROGS; do setcfg "$key" y; required+=("$key"); done
  setcfg BR2_PACKAGE_OPENSSH_SERVER n
  install -m 755 "$root/scripts/play.sh" "$overlay/usr/local/bin/microaudio-play"
  command -v go >/dev/null || { echo "Go compiler required for Box A UI"; exit 1; }
  (cd "$root/ui" && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o "$overlay/usr/local/bin/maos-ui" .)
  mkdir -p "$overlay/mnt/music"
+ install -m 755 "$root/buildroot/music-mount.sh" "$overlay/etc/init.d/S89maosmusic"
  cat > "$overlay/etc/init.d/S90maos-ui" <<'INITUI'
 #!/bin/sh
 case "$1" in
@@ -107,9 +109,9 @@ require_target_command(){
  done
  echo "missing target runtime command: $name" >&2; exit 1
 }
-for cmd in sh awk basename cat df grep head id mkdir mount rm sha256sum sleep timeout wc ip readlink aplay; do require_target_command "$cmd"; done
+for cmd in sh awk basename cat df grep head id mkdir mount rm sha256sum sleep timeout wc ip readlink aplay tr sed sync umount; do require_target_command "$cmd"; done
 if [[ $role == A ]]; then
- for cmd in bash mktemp rmdir tr flac ssh ssh-keygen start-stop-daemon udhcpc; do require_target_command "$cmd"; done
+ for cmd in bash mktemp rmdir tr flac ssh ssh-keygen start-stop-daemon udhcpc blkid mke2fs mkfs.ext4; do require_target_command "$cmd"; done
 else
  for cmd in dropbear dropbearkey; do require_target_command "$cmd"; done
 fi
