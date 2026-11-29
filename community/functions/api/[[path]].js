@@ -15,7 +15,7 @@ function text(value,min,max,label){
   if(s.length<min||s.length>max||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(s))bad("Không hợp lệ: "+label);
   return s;
 }
-function ident(value){if(typeof value==="string"&&!/^[1-9][0-9]{0,14}$/.test(value))bad("ID không hợp lệ");const n=Number(value);if(!Number.isSafeInteger(n)||n<1)bad("ID không hợp lệ");return n}
+function ident(value){if(typeof value!=="string"&&typeof value!=="number")bad("ID không hợp lệ");if(typeof value==="string"&&!/^[1-9][0-9]{0,14}$/.test(value))bad("ID không hợp lệ");const n=Number(value);if(!Number.isSafeInteger(n)||n<1)bad("ID không hợp lệ");return n}
 async function body(req){
   if(!/^application\/json(?:;|$)/i.test(req.headers.get("content-type")||""))bad("Yêu cầu JSON",415);
   const reader=req.body?.getReader();if(!reader)bad("Thiếu dữ liệu");
@@ -92,8 +92,9 @@ export async function onRequest({request:req,env}){
     }
     if(method==="GET"&&p==="/api/admin/inbox"){
       const status=u.searchParams.get("status")||"pending";if(!["pending","approved","rejected","fulfilled"].includes(status))bad("Trạng thái sai");
-      const before=u.searchParams.has("before")?ident(u.searchParams.get("before")):Number.MAX_SAFE_INTEGER;
-      return json({posts:await rows(db,"SELECT * FROM posts WHERE status=? AND id<? ORDER BY id DESC LIMIT 30",status,before),pledges:await rows(db,"SELECT * FROM pledges WHERE status=? AND id<? ORDER BY id DESC LIMIT 30",status,before)});
+      const beforePosts=u.searchParams.has("beforePosts")?ident(u.searchParams.get("beforePosts")):Number.MAX_SAFE_INTEGER;
+      const beforePledges=u.searchParams.has("beforePledges")?ident(u.searchParams.get("beforePledges")):Number.MAX_SAFE_INTEGER;
+      return json({posts:u.searchParams.get("skipPosts")==="1"?[]:await rows(db,"SELECT * FROM posts WHERE status=? AND id<? ORDER BY id DESC LIMIT 30",status,beforePosts),pledges:u.searchParams.get("skipPledges")==="1"?[]:await rows(db,"SELECT * FROM pledges WHERE status=? AND id<? ORDER BY id DESC LIMIT 30",status,beforePledges)});
     }
     if(method==="GET"&&p==="/api/admin/export"){
       // Posts were submitted for public discussion; still untrusted and may contain accidental personal data.
@@ -104,7 +105,7 @@ export async function onRequest({request:req,env}){
       const d=await body(req),id=ident(d.id);
       const table=d.entity==="posts"?"posts":d.entity==="pledges"?"pledges":null;if(!table)bad("Đối tượng sai");
       const from=d.from,to=d.to;
-      if(!((from==="pending"&&["approved","rejected"].includes(to))||(table==="pledges"&&from==="approved"&&to==="fulfilled")))bad("Chuyển trạng thái không hợp lệ");
+      if(!((from==="pending"&&["approved","rejected"].includes(to))||(table==="pledges"&&from==="approved"&&to==="fulfilled")||(from==="approved"&&to==="rejected")))bad("Chuyển trạng thái không hợp lệ");
       // Audit inserted conditionally and state updated in one D1 transaction.
       const condition=table==="posts"&&to==="approved"?" AND (parent_id IS NULL OR EXISTS (SELECT 1 FROM posts t WHERE t.id=posts.parent_id AND t.parent_id IS NULL AND t.status='approved'))":"";
       const result=await db.batch([
