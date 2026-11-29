@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 
 // D1 ID is a resource identifier, not a credential. Set in Workers Builds
 // environment variables. Dashboard runtime secrets are never used at build time.
@@ -11,6 +11,9 @@ const config = {
   main: "./worker.js",
   compatibility_date: "2026-11-29",
   keep_vars: true,
+  // Required by `wrangler preview`. Left empty on purpose: previews get no
+  // production database or secrets, so /api/* answers 503 there.
+  previews: {},
   assets: {
     directory: "./public",
     binding: "ASSETS",
@@ -20,4 +23,7 @@ const config = {
 };
 if (id) config.d1_databases = [{ binding: "DB", database_name: "mu-audio-lab", database_id: id, migrations_dir: "migrations" }];
 await writeFile("wrangler.worker.json", JSON.stringify(config, null, 2) + "\n");
+// Lets commands without --config (the default preview command) find this file.
+await mkdir(".wrangler/deploy", { recursive: true });
+await writeFile(".wrangler/deploy/config.json", JSON.stringify({ configPath: "../../wrangler.worker.json" }) + "\n");
 console.log(id ? "Workers configuration: D1 bound." : "Workers configuration: static site only; D1 not bound. Set D1_DATABASE_ID before enabling forum.");
