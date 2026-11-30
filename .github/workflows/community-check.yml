@@ -1,5 +1,8 @@
-name: Audio Lab community checks
+name: Audio research archive checks
 on:
+  push:
+    branches: [main]
+    paths: ['community/**', '.github/workflows/community-check.yml']
   pull_request:
     paths: ['community/**', '.github/workflows/community-check.yml']
   workflow_dispatch:
@@ -16,5 +19,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --check public/app.js
+      - run: node --check worker.js
+      - run: npm run build
       - run: npm test
