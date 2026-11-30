@@ -1,3 +1,7 @@
+# Current mandate — community research, no product relaunch
+
+Read [Community charter](docs/community/CHARTER.md), [work unit registry](community/work-units.json), and [standard prompt](docs/community/WORK-UNIT-PROMPT.md) first. Coordinate through [Issue #23](https://github.com/ngtrthanh/microAudioOS/issues/23). Only execute an acknowledged, bounded work unit in an isolated branch/fork. Do not restart the legacy firmware development or publish releases. No remote execution, credentials, private data or automatic merges. The notes below describe the historical prototype, not current development authorization.
+
 # For coding agents (read this first, then only what your task needs)
 
 Audio player split over two boards: router → **A** (CM4: library, Go web UI, FLAC decode) → **B** (Pi: RAM staging, C ALSA player) → USB DAC. Direct mode plays on A. Target images: Buildroot, BusyBox, ARM64.

@@ -9,4 +9,8 @@ Engineering recommendation: stop standalone product development at the current s
 - [Independent AGY research](https://github.com/ngtrthanh/microAudioOS/pull/21)
 - [Research coordination and evidence review](https://github.com/ngtrthanh/microAudioOS/issues/19)
 
-The community site is a read-only research archive. Legacy public submissions are retired. No new release or product support commitment.
+The community site retains the research archive and adds a static [Community Engineering tab](https://audio.hpradar.com/community/) for voluntary work units and draft modular Hi-Fi blueprints. Participation is coordinated through [Issue #23](https://github.com/ngtrthanh/microAudioOS/issues/23). No central intake, payment, remote compute scheduler, new release or product support commitment.
+
+- [Community charter](docs/community/CHARTER.md)
+- [Work unit registry](community/work-units.json)
+- [Standard agent prompt](docs/community/WORK-UNIT-PROMPT.md)

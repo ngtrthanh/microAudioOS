@@ -1,3 +1,5 @@
 # Research archive deployment
 Production branch main; Workers Builds Path community. Build: npm run build && node scripts/configure-worker.mjs (existing dashboard command remains valid). Deploy: npx wrangler@latest deploy --config wrangler.worker.json.
 Preview builds: OFF. Existing historical previews need separate deletion/disablement in Cloudflare dashboard. Public API returns 410 and old flash/lab routes redirect to the archive. No D1 binding; existing database is retained. No new secrets or runtime variables needed. Confirm production deployment of latest main and verify /, /flash/, /lab/, /api/topics and /api/pledges (GET/POST). No firmware files or legacy onboarding assets are deployed. Prior releases and source history are retained.
+
+The static Community Engineering tab is at `/community/`. Verify `/community/`, `/community/lego.js`, root navigation, local draft blueprint, and issue #23 links. No D1 intake or public write endpoints are reopened. CSP permits only same-origin scripts; the local builder makes no network requests. CI covers static content, retired routes and builder logic; real browser/live checks are separate.
