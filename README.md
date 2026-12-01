@@ -1,6 +1,6 @@
-# Audio Research Community
+# μAOS — The Freedom to Create
 
-**Build your own Hi-Fi.** Choose reusable components, test them together and share evidence. [Community page](https://audio.hpradar.com/community/) · [Research archive](https://audio.hpradar.com/).
+**From Music to Satisfaction. From Consumer to Creator.** An open Hi-Fi optimization research community, not a 27th player. Quality, Satisfaction, Value and Freedom across the whole listening chain. [Vision and scope](docs/community/VISION.md). Choose reusable components, test them together and share evidence. [Community page](https://audio.hpradar.com/community/) · [Research archive](https://audio.hpradar.com/).
 
 **Join in three steps:** choose one [work unit](community/work-units.json), agree scope in [Issue #23](https://github.com/ngtrthanh/microAudioOS/issues/23), use the [standard AI prompt](docs/community/WORK-UNIT-PROMPT.md) and submit a reviewed result. Existing equipment, AI time, compute or knowledge are useful. No accounts, keys or money collected.
 

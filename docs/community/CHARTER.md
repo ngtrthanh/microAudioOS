@@ -4,6 +4,9 @@
 
 The previous standalone audio OS release remains withdrawn. This is an invitation to research, experiment and contribute small components; neither a new firmware release nor a commitment to ship an audio OS.
 
+## Purpose and scope
+Read [μAOS — The Freedom to Create](VISION.md) as the product/research north star: Quality, Satisfaction, Value and Freedom from music sources through room, listener, satisfaction and investment effectiveness. The existing builder covers a draft digital chain only. Reuse established solutions, respect provider access and licenses, and require evidence before claims. AI-assisted creation does not remove engineering responsibilities.
+
 ## KISS + LEAN — No Quality Sacrifice
 One public entry, two paths (build or contribute), one task, one prompt, one report. Use progressive disclosure: advanced configuration and research details remain accessible but are not prerequisites to join. Use existing tools and GitHub issue/PR workflow; no new scheduler, database, login or orchestration unless a measured bottleneck justifies it. Eliminate duplicated process, not interface contracts, evidence, security, licensing, human approval or acceptance criteria. Never claim qualification without the required evidence. Track owner/maintainer review effort and keep tasks bounded. A contributor can start from the public task selector; the registry and full prompt are authoritative for agents.
 

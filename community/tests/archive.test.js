@@ -59,3 +59,5 @@ test("pure fidelity rule persists for every preset",()=>{
   assert.ok(m.integration_notes.some(x=>x.includes("Pure Fidelity")));assert.equal(m.qualified,false);
  }
 });
+
+test("vision makes the end-to-end scope and current limitations explicit",()=>{for(const term of ["The Freedom to Create","From Consumer to Creator","Quality","Satisfaction","Value","Freedom","Apple Music","Spotify","TIDAL","Qobuz","YouTube","Music server","Transport","DAC","Amp &amp; speakers","Room","Audiophile","Satisfaction &amp; ROI","Ring 0","Ring 3"])assert.ok(community.includes(term),term);assert.match(community,/không phải danh sách dịch vụ đã tích hợp/);assert.match(community,/Builder hiện chỉ phác thảo phần digital/);assert.match(community,/href="#build"/);assert.match(community,/href="#contribute"/);});
