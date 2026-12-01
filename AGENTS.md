@@ -1,27 +1,11 @@
-# Current mandate — community research, no product relaunch
+# Community Engineering — start here
 
-Read [Community charter](docs/community/CHARTER.md), [work unit registry](community/work-units.json), and [standard prompt](docs/community/WORK-UNIT-PROMPT.md) first. Coordinate through [Issue #23](https://github.com/ngtrthanh/microAudioOS/issues/23). Only execute an acknowledged, bounded work unit in an isolated branch/fork. Do not restart the legacy firmware development or publish releases. No remote execution, credentials, private data or automatic merges. The notes below describe the historical prototype, not current development authorization.
+**KISS + LEAN. No Quality Sacrifice.** The legacy standalone firmware release remains withdrawn. We work on small reusable research components, not a product relaunch.
 
-# For coding agents (read this first, then only what your task needs)
+1. Choose one task in [work-units.json](community/work-units.json); agree scope at [Issue #23](https://github.com/ngtrthanh/microAudioOS/issues/23).
+2. Read [standard prompt](docs/community/WORK-UNIT-PROMPT.md) and [charter](docs/community/CHARTER.md); reuse existing code/services first; inspect exact license/version.
+3. Work in an isolated branch or sandbox. Submit one small PR or sanitized report with exact revision, commands, actual evidence, limitations and independent review. No automatic merges or deployment.
 
-Audio player split over two boards: router → **A** (CM4: library, Go web UI, FLAC decode) → **B** (Pi: RAM staging, C ALSA player) → USB DAC. Direct mode plays on A. Target images: Buildroot, BusyBox, ARM64.
+No secrets, private data, copyrighted music, unsafe hardware changes or unapproved spending. Host tests are not hardware tests. Do not reduce acceptance criteria to simplify process. DSP only in explicit opt-in modes, never Pure Fidelity. Respect MIT-0 and upstream licenses. Stop at the agreed scope/budget.
 
-| Path | Content |
-|---|---|
-| `ui/` | Go server (`main.go`, `import.go`, `flac.go`) and the single page `index.html` |
-| `engine/` | `pcm.c` strict ALSA player, fuzz harness |
-| `scripts/` | `play.sh` (A), `receive.sh` (B) |
-| `buildroot/` | image build, config fragments, init scripts (POSIX sh) |
-| `tests/` | `check.sh` runs all host checks |
-
-## Rules
-1. Pick a card in [docs/HELP-WANTED.md](docs/HELP-WANTED.md) or an issue. Read the open pull requests first; do not edit files another open PR changes.
-2. One task, one branch, one small PR.
-3. Run `sh tests/check.sh`. Paste the command, commit SHA and result in the PR. Write `NOT RUN` for anything you did not run.
-4. Mock and host results are not boot, DAC or sound-quality results.
-5. `receive.sh`, init scripts: BusyBox `sh`, no bash features.
-6. No resampling or DSP in the audio path. No secrets, private audio or third-party artwork in the repo.
-7. Contributions are MIT-0. Do not paste code from GPL or other differently licensed projects.
-8. Before building a new subsystem, compare existing free alternatives and write down the decision.
-
-Reviewer priorities: [CLAUDE.md](CLAUDE.md). Past mistakes: [docs/ENGINEERING-LESSONS.md](docs/ENGINEERING-LESSONS.md).
+Historical prototype notes and prior decisions are in git history and [research retrospective](docs/RESEARCH-RETROSPECTIVE.md). Do not treat legacy task cards as authorization.

@@ -1,16 +1,9 @@
-# Audio systems research archive
+# Audio Research Community
 
-**Publication withdrawn — 2026-11-30.** This repository retains an experimental audio software prototype and research history, not a qualified product. The owner reported unsuccessful CM5 boot of the experimental image and unsuccessful DAC discovery, folder import, and playback on a booted Raspberry Pi OS CM5 test. Song-list scanning worked. CM5 was outside the earlier CM4/Pi4/Pi5 image build matrix. No audio playback qualification or acoustic superiority is claimed.
+**Build your own Hi-Fi.** Choose reusable components, test them together and share evidence. [Community page](https://audio.hpradar.com/community/) · [Research archive](https://audio.hpradar.com/).
 
-Engineering recommendation: stop standalone product development at the current stage; retain research, avoid further feature expansion, firmware promotion and release announcements. Historical source, tags and artifacts are retained for reproducibility, not recommended downloads.
+**Join in three steps:** choose one [work unit](community/work-units.json), agree scope in [Issue #23](https://github.com/ngtrthanh/microAudioOS/issues/23), use the [standard AI prompt](docs/community/WORK-UNIT-PROMPT.md) and submit a reviewed result. Existing equipment, AI time, compute or knowledge are useful. No accounts, keys or money collected.
 
-- [Research retrospective](docs/RESEARCH-RETROSPECTIVE.md)
-- [Original competitive research](https://github.com/ngtrthanh/microAudioOS/pull/7)
-- [Independent AGY research](https://github.com/ngtrthanh/microAudioOS/pull/21)
-- [Research coordination and evidence review](https://github.com/ngtrthanh/microAudioOS/issues/19)
+**KISS + LEAN — No Quality Sacrifice.** [Charter](docs/community/CHARTER.md) · [License review](docs/LICENSE-REUSE-REVIEW.md) · [AGY research](https://github.com/ngtrthanh/microAudioOS/pull/21).
 
-The community site retains the research archive and adds a static [Community Engineering tab](https://audio.hpradar.com/community/) for voluntary work units and draft modular Hi-Fi blueprints. Participation is coordinated through [Issue #23](https://github.com/ngtrthanh/microAudioOS/issues/23). No central intake, payment, remote compute scheduler, new release or product support commitment.
-
-- [Community charter](docs/community/CHARTER.md)
-- [Work unit registry](community/work-units.json)
-- [Standard agent prompt](docs/community/WORK-UNIT-PROMPT.md)
+The standalone mAOS product release was withdrawn on 2026-11-30. Experimental CM5 boot failed; Raspberry Pi OS booted but DAC discovery, import and playback failed in the reported test. Song scanning worked. Earlier images targeted CM4/Pi4/Pi5, not CM5. No hardware qualification, acoustic superiority, new release or support commitment. [Full retrospective](docs/RESEARCH-RETROSPECTIVE.md). Historical source and releases are retained for research; no firmware promotion.

@@ -37,3 +37,25 @@ test("builder never certifies a combination and flags unsafe/incompatible choice
  assert.ok(blueprint({...s,player:"squeeze"}).integration_notes.some(x=>x.includes("Lyrion")));
  assert.ok(blueprint({...s,library:"navidrome"}).integration_notes.some(x=>x.includes("adapter")));
 });
+
+import {presets,workPrompt,readableBlueprint} from "../public/community/lego.js";
+test("lean UI retains all original choices and hides advanced settings",()=>{
+ for(const id of ["preset","equipment","mode","platform","player","library","transport","dsp","measurement","task","task-prompt","manifest","blueprint-details","task-details","copy-blueprint","copy-task"])assert.match(community,new RegExp('id="'+id+'"'));
+ assert.match(community,/<details id="advanced">/);
+ assert.equal((community.match(/<option value="WU-/g)||[]).length,registry.units.length);
+ for(const u of registry.units){const p=workPrompt(u.id);assert.ok(p.includes(u.id));assert.match(p,/maintainer acknowledgement/);assert.match(p,/No secrets/);}
+ assert.throws(()=>workPrompt("unknown"));
+});
+test("all presets remain draft; changing UI cannot grant qualification",()=>{
+ for(const p of Object.values(presets)){
+  const m=blueprint({...p,mode:"pure",dsp:"off",measurement:"digital"});
+  assert.equal(m.qualified,false);assert.equal(m.status,"draft_unverified");
+  assert.match(readableBlueprint(m),/DRAFT \/ UNVERIFIED/);
+ }
+});
+test("pure fidelity rule persists for every preset",()=>{
+ for(const p of Object.values(presets)){
+  const m=blueprint({...p,mode:"pure",dsp:"camilla",measurement:"analog"});
+  assert.ok(m.integration_notes.some(x=>x.includes("Pure Fidelity")));assert.equal(m.qualified,false);
+ }
+});

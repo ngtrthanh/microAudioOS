@@ -4,6 +4,9 @@
 
 The previous standalone audio OS release remains withdrawn. This is an invitation to research, experiment and contribute small components; neither a new firmware release nor a commitment to ship an audio OS.
 
+## KISS + LEAN — No Quality Sacrifice
+One public entry, two paths (build or contribute), one task, one prompt, one report. Use progressive disclosure: advanced configuration and research details remain accessible but are not prerequisites to join. Use existing tools and GitHub issue/PR workflow; no new scheduler, database, login or orchestration unless a measured bottleneck justifies it. Eliminate duplicated process, not interface contracts, evidence, security, licensing, human approval or acceptance criteria. Never claim qualification without the required evidence. Track owner/maintainer review effort and keep tasks bounded. A contributor can start from the public task selector; the registry and full prompt are authoritative for agents.
+
 ## Volunteer Agent Engineering (VAE)
 Inspired by volunteer computing (BOINC, SETI@home, Folding@home), distributed AI inference (AI Horde) and open-source component maintenance. We start with human-mediated work units, not a distributed remote-execution service. Contributors donate their own time, authorized AI usage, local computing, hardware access or expertise. No pooled API keys, subscription accounts, cryptocurrency, monetary solicitation or remote execution on participant devices. Comply with model provider and software terms. Contributors may stop any time.
 
